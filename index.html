@@ -1,0 +1,3176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BioQuest — 3D Biology Learning Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://static.sketchfab.com/api/sketchfab-viewer-1.12.1.js"></script>
+<style>
+:root {
+  --bg: #060d1a;
+  --surface: #0d1b2e;
+  --card: #112238;
+  --border: #1e3a5f;
+  --red: #ff3b5c;
+  --red-dim: rgba(255,59,92,0.15);
+  --red-glow: rgba(255,59,92,0.4);
+  --cyan: #00d4ff;
+  --cyan-dim: rgba(0,212,255,0.1);
+  --gold: #ffd166;
+  --green: #06d6a0;
+  --purple: #b388ff;
+  --text: #e8f4fd;
+  --muted: #5a8ab0;
+  --correct: #06d6a0;
+  --wrong: #ff3b5c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg);
+  font-family: 'DM Sans', sans-serif;
+  color: var(--text);
+  overflow: hidden;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 15% 20%, rgba(255,59,92,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 85% 75%, rgba(0,212,255,0.06) 0%, transparent 60%);
+  pointer-events: none; z-index: 0;
+}
+
+/* ── SCREENS ── */
+#app { position: relative; z-index: 1; width: 100%; height: 100%; }
+.screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
+.screen.hidden { display: none; }
+
+/* ── HOME SCREEN ── */
+#homeScreen { gap: 0; }
+.home-bg-pulse {
+  position: absolute; inset: 0; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.pulse-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(255,59,92,0.15);
+  animation: ringPulse 3s ease-out infinite;
+}
+.pulse-ring:nth-child(1){ width:200px; height:200px; animation-delay:0s; }
+.pulse-ring:nth-child(2){ width:340px; height:340px; animation-delay:0.8s; }
+.pulse-ring:nth-child(3){ width:480px; height:480px; animation-delay:1.6s; }
+@keyframes ringPulse {
+  0%{ opacity:0.6; transform:scale(0.8); }
+  100%{ opacity:0; transform:scale(1.2); }
+}
+
+.home-content { position: relative; z-index: 2; text-align: center; width: 100%; max-width: 480px; }
+.heart-icon-big {
+  font-size: 5rem;
+  display: block;
+  margin: 0 auto 16px;
+  filter: drop-shadow(0 0 30px rgba(255,59,92,0.8));
+  animation: heartBeat 1.4s ease-in-out infinite;
+}
+@keyframes heartBeat {
+  0%,100%{ transform: scale(1); }
+  14%{ transform: scale(1.12); }
+  28%{ transform: scale(1); }
+  42%{ transform: scale(1.08); }
+  70%{ transform: scale(1); }
+}
+.game-title {
+  font-family: 'Syne', sans-serif;
+  font-size: clamp(2.2rem, 8vw, 3.2rem);
+  font-weight: 800;
+  background: linear-gradient(135deg, #ff3b5c, #ff8fa3, #ffd166);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: -1px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+.game-sub {
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 500;
+  margin-bottom: 40px;
+  letter-spacing: 0.3px;
+}
+
+.diff-label {
+  font-family: 'Syne', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.diff-row { display: flex; gap: 10px; margin-bottom: 28px; justify-content: center; }
+.diff-btn {
+  flex: 1; max-width: 120px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: 'Syne', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.22s;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+.diff-btn .diff-icon { font-size: 1.5rem; }
+.diff-btn.sel { border-color: var(--red); color: var(--text); background: var(--red-dim); box-shadow: 0 0 20px var(--red-glow); }
+.diff-btn:hover:not(.sel) { border-color: var(--muted); color: var(--text); }
+
+/* ORGAN SELECTOR */
+.organ-row { display: flex; gap: 8px; margin-bottom: 24px; justify-content: center; flex-wrap: wrap; }
+.organ-btn {
+  flex: 1; min-width: 64px; max-width: 82px;
+  padding: 10px 6px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: 'Syne', sans-serif;
+  font-size: 0.70rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.22s;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.organ-btn span:first-child { font-size: 1.35rem; }
+.organ-btn.sel { border-color: var(--red); color: var(--text); background: var(--red-dim); box-shadow: 0 0 20px var(--red-glow); }
+.organ-btn:hover:not(.sel) { border-color: var(--muted); color: var(--text); }
+
+.start-btn {
+  width: 100%;
+  padding: 18px;
+  border-radius: 18px;
+  border: none;
+  background: linear-gradient(135deg, #ff3b5c, #c2185b);
+  color: white;
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 1.1rem;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 8px 30px rgba(255,59,92,0.4);
+}
+.start-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(255,59,92,0.55); }
+.start-btn:active { transform: translateY(0); }
+
+/* ── GAME SCREEN ── */
+#gameScreen {
+  padding: 0;
+  justify-content: flex-start;
+  overflow: hidden;
+  max-width: 600px;
+  margin: 0 auto;
+  z-index: 1;               /* persistent base layer — model renders here */
+}
+/* Home & Results are opaque overlays ABOVE the game base, so the 3D model can
+   preload/render underneath (occluded, not display:none) with no visible loader */
+#homeScreen, #resultsScreen {
+  z-index: 3;
+  background:
+    radial-gradient(ellipse 60% 40% at 15% 20%, rgba(255,59,92,0.07) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 85% 75%, rgba(0,212,255,0.06) 0%, transparent 60%),
+    var(--bg);
+}
+
+/* HUD */
+.hud {
+  position: relative; z-index: 10;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 10px;
+  background: linear-gradient(to bottom, rgba(6,13,26,0.98), transparent);
+}
+.hud-home-btn {
+  background: none;
+  border: 1.5px solid var(--border);
+  color: var(--muted);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+}
+.hud-home-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.hud-score {
+  display: flex; flex-direction: column;
+}
+.hud-score-label { font-size: 0.65rem; font-weight: 600; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.hud-score-val {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.6rem; font-weight: 800;
+  color: var(--gold);
+  text-shadow: 0 0 15px rgba(255,209,102,0.5);
+  line-height: 1;
+}
+.hud-center {
+  display: flex; flex-direction: column; align-items: center;
+}
+.hud-diff-badge {
+  font-size: 0.65rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 20px; margin-bottom: 4px;
+}
+.hud-diff-badge.easy { background: rgba(6,214,160,0.15); color: var(--green); border: 1px solid var(--green); }
+.hud-diff-badge.medium { background: rgba(255,209,102,0.15); color: var(--gold); border: 1px solid var(--gold); }
+.hud-diff-badge.hard { background: rgba(255,59,92,0.15); color: var(--red); border: 1px solid var(--red); }
+.hud-q-counter { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+
+/* TIMER */
+.timer-wrap { position: relative; width: 52px; height: 52px; }
+.timer-svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.timer-bg { fill: none; stroke: var(--border); stroke-width: 4; }
+.timer-arc { fill: none; stroke: var(--cyan); stroke-width: 4; stroke-linecap: round; transition: stroke-dashoffset 0.9s linear, stroke 0.3s; }
+.timer-num {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 800;
+  color: var(--cyan);
+}
+
+/* 3D VIEWPORT */
+.viewport-wrap {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+#threeCanvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+#threeCanvas:active { cursor: grabbing; }
+
+/* Overlay labels on 3D */
+.part-labels {
+  position: absolute; inset: 0; pointer-events: none; z-index: 5;
+}
+.part-tag {
+  position: absolute;
+  background: rgba(6,13,26,0.85);
+  border: 1px solid rgba(0,212,255,0.4);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--cyan);
+  white-space: nowrap;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+  transition: opacity 0.3s;
+}
+.part-tag::before {
+  content: ''; position: absolute;
+  left: 50%; bottom: -5px;
+  transform: translateX(-50%);
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan);
+}
+
+/* Target glow overlay */
+.target-callout {
+  position: absolute;
+  background: linear-gradient(135deg, rgba(255,59,92,0.12), rgba(255,59,92,0.05));
+  border: 1px solid rgba(255,59,92,0.5);
+  border-radius: 12px;
+  padding: 6px 14px;
+  font-size: 0.75rem; font-weight: 600;
+  color: rgba(255,150,168,0.9);
+  backdrop-filter: blur(6px);
+  animation: calloutPulse 1.8s ease-in-out infinite;
+  white-space: nowrap;
+  z-index: 6;
+}
+@keyframes calloutPulse {
+  0%,100%{ box-shadow: 0 0 10px rgba(255,59,92,0.3); }
+  50%{ box-shadow: 0 0 25px rgba(255,59,92,0.6); }
+}
+.drag-hint {
+  position: absolute;
+  bottom: 10px; left: 50%; transform: translateX(-50%);
+  font-size: 0.7rem; color: rgba(90,138,176,0.7);
+  font-weight: 500; pointer-events: none;
+  display: flex; align-items: center; gap: 5px;
+}
+
+/* QUIZ PANEL */
+.quiz-panel {
+  width: 100%;
+  background: linear-gradient(to top, rgba(6,13,26,0.99), rgba(6,13,26,0.85));
+  padding: 14px 16px 20px;
+  position: relative; z-index: 10;
+}
+.question-text {
+  font-family: 'Syne', sans-serif;
+  font-size: 1rem; font-weight: 700;
+  color: var(--text);
+  margin-bottom: 12px;
+  text-align: center;
+  line-height: 1.4;
+}
+.question-sub {
+  font-size: 0.75rem; color: var(--muted);
+  text-align: center; margin-bottom: 14px; margin-top: -8px;
+  font-weight: 500;
+}
+.opts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.opt-btn {
+  padding: 12px 10px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s;
+  text-align: left;
+  display: flex; align-items: center; gap: 8px;
+  line-height: 1.3;
+}
+.opt-letter {
+  min-width: 22px; height: 22px;
+  border-radius: 6px;
+  background: var(--border);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Syne', sans-serif;
+  font-size: 0.72rem; font-weight: 800;
+  flex-shrink: 0;
+}
+.opt-btn:hover:not(:disabled) {
+  border-color: var(--cyan);
+  background: var(--cyan-dim);
+  transform: translateY(-1px);
+}
+.opt-btn:disabled { cursor: default; }
+.opt-btn.correct { border-color: var(--correct)!important; background: rgba(6,214,160,0.12)!important; }
+.opt-btn.correct .opt-letter { background: var(--correct); color: var(--bg); }
+.opt-btn.wrong { border-color: var(--wrong)!important; background: rgba(255,59,92,0.1)!important; }
+.opt-btn.wrong .opt-letter { background: var(--wrong); color: white; }
+
+/* HINT BAR */
+.hint-bar {
+  display: flex; align-items: center; gap: 10px;
+}
+.hint-btn-sm {
+  padding: 7px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.75rem; font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.hint-btn-sm:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); background: rgba(255,209,102,0.08); }
+.hint-btn-sm:disabled { opacity: 0.35; cursor: not-allowed; }
+.hint-text-inline {
+  font-size: 0.75rem; color: var(--gold);
+  font-weight: 500; flex: 1;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+/* FEEDBACK FLASH */
+.feedback-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 20;
+  transition: opacity 0.15s;
+}
+.feedback-overlay.correct-flash { background: rgba(6,214,160,0.08); opacity: 1; animation: flashOut 0.6s ease forwards; }
+.feedback-overlay.wrong-flash { background: rgba(255,59,92,0.1); opacity: 1; animation: flashOut 0.6s ease forwards; }
+@keyframes flashOut { 0%{opacity:1} 100%{opacity:0} }
+
+/* BONUS POPUP */
+.bonus-popup {
+  position: absolute;
+  top: 30%; left: 50%; transform: translate(-50%, -50%);
+  font-family: 'Syne', sans-serif;
+  font-size: 2rem; font-weight: 800;
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255,209,102,0.8);
+  pointer-events: none;
+  z-index: 30;
+  animation: popScore 0.8s cubic-bezier(0.34,1.56,0.64,1) forwards;
+  opacity: 0;
+}
+@keyframes popScore {
+  0%{ opacity:0; transform:translate(-50%,-50%) scale(0.5); }
+  40%{ opacity:1; transform:translate(-50%,-50%) scale(1.1); }
+  80%{ opacity:1; transform:translate(-50%,-70%) scale(1); }
+  100%{ opacity:0; transform:translate(-50%,-90%) scale(0.9); }
+}
+
+/* RESULTS SCREEN */
+#resultsScreen { gap: 0; overflow-y: auto; }
+.results-card {
+  width: 100%; max-width: 440px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  padding: 32px 24px;
+  text-align: center;
+  position: relative; overflow: hidden;
+}
+.results-card::before {
+  content: '';
+  position: absolute; top: -1px; left: 10%; right: 10%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+}
+.result-emoji { font-size: 3.5rem; margin-bottom: 10px; display: block; }
+.result-title {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.5rem; font-weight: 800;
+  margin-bottom: 6px;
+  background: linear-gradient(135deg, var(--gold), var(--red));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.result-score-big {
+  font-family: 'Syne', sans-serif;
+  font-size: 3.5rem; font-weight: 800;
+  color: var(--gold);
+  text-shadow: 0 0 30px rgba(255,209,102,0.5);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.result-pts-label { color: var(--muted); font-size: 0.85rem; font-weight: 500; margin-bottom: 24px; }
+.result-stats {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px; margin-bottom: 24px;
+}
+.stat-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 12px 8px;
+}
+.stat-val {
+  font-family: 'Syne', sans-serif;
+  font-size: 1.3rem; font-weight: 800;
+  margin-bottom: 2px;
+}
+.stat-lbl { font-size: 0.65rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+.play-again-btn {
+  width: 100%; padding: 16px;
+  border-radius: 16px; border: none;
+  background: linear-gradient(135deg, #ff3b5c, #c2185b);
+  color: white;
+  font-family: 'Syne', sans-serif;
+  font-size: 1rem; font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 6px 25px rgba(255,59,92,0.4);
+  margin-bottom: 12px;
+}
+.play-again-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(255,59,92,0.55); }
+.home-btn {
+  background: transparent; border: 1.5px solid var(--border);
+  color: var(--muted); border-radius: 16px;
+  padding: 12px; width: 100%;
+  font-family: 'Syne', sans-serif; font-size: 0.9rem; font-weight: 700;
+  cursor: pointer; transition: all 0.2s;
+}
+.home-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+/* responsive */
+@media (max-height: 700px) {
+  .quiz-panel { padding: 10px 14px 14px; }
+  .opts-grid { gap: 6px; }
+  .opt-btn { padding: 9px 8px; }
+  .hud { padding: 10px 14px 8px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- ═══ HOME SCREEN ═══ -->
+<div class="screen" id="homeScreen">
+  <div class="home-bg-pulse">
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+    <div class="pulse-ring"></div>
+  </div>
+  <div class="home-content">
+    <span class="heart-icon-big">🫀</span>
+    <div class="game-title">BioQuest</div>
+    <div class="game-sub">3D Interactive Human Anatomy Quiz</div>
+    <div class="diff-label">Choose Organ</div>
+    <div class="organ-row">
+      <button class="organ-btn sel" data-organ="heart" onclick="selectOrgan('heart')"><span>🫀</span><span>Heart</span></button>
+      <button class="organ-btn" data-organ="brain" onclick="selectOrgan('brain')"><span>🧠</span><span>Brain</span></button>
+      <button class="organ-btn" data-organ="liver" onclick="selectOrgan('liver')">
+        <span style="display:flex;align-items:center;justify-content:center;">
+          <svg width="44" height="32" viewBox="0 0 88 64" xmlns="http://www.w3.org/2000/svg">
+            <!-- Right lobe — large dominant dome -->
+            <path d="M40,8 C28,4 12,6 5,16 C0,24 1,36 6,45 C11,52 22,58 33,60 C38,61 41,58 41,58 L40,8Z" fill="#6e0a0a" stroke="#3d0505" stroke-width="1.5"/>
+            <!-- Right lobe surface sheen -->
+            <path d="M12,18 C8,26 7,37 10,46" stroke="rgba(180,80,80,0.35)" stroke-width="3" stroke-linecap="round" fill="none"/>
+            <!-- Left lobe — smaller, extends right -->
+            <path d="M40,8 C52,5 66,9 72,19 C78,29 76,42 68,50 C62,56 51,59 43,58 C41,58 41,58 41,58 L40,8Z" fill="#620808" stroke="#3d0505" stroke-width="1.5"/>
+            <!-- Left lobe surface sheen -->
+            <path d="M66,20 C70,28 70,40 67,49" stroke="rgba(180,80,80,0.30)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+            <!-- Falciform ligament (yellow cord) -->
+            <line x1="41" y1="8" x2="41" y2="2" stroke="#c8a030" stroke-width="2.5" stroke-linecap="round"/>
+            <!-- Gallbladder — vivid green pear shape -->
+            <ellipse cx="29" cy="55" rx="5.5" ry="7" fill="#22a010" stroke="#145808" stroke-width="1.4"/>
+            <!-- Cystic duct to gallbladder -->
+            <path d="M35,52 Q32,54 29,48" stroke="#18800c" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <!-- Portal vein (blue-purple) -->
+            <path d="M41,54 L41,61" stroke="#7030b8" stroke-width="3" stroke-linecap="round"/>
+            <!-- Hepatic artery (bright red) -->
+            <path d="M44,54 Q46,58 44,62" stroke="#cc2020" stroke-width="2" fill="none" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span>Liver</span>
+      </button>
+      <button class="organ-btn" data-organ="lungs" onclick="selectOrgan('lungs')"><span>🫁</span><span>Lungs</span></button>
+      <button class="organ-btn" data-organ="kidney" onclick="selectOrgan('kidney')">
+        <span style="display:flex;align-items:center;justify-content:center;">
+          <svg width="42" height="30" viewBox="0 0 84 60" xmlns="http://www.w3.org/2000/svg">
+            <!-- Left kidney cortex -->
+            <path d="M18,4 C8,6 2,15 2,27 C2,40 8,52 17,56 C24,59 32,55 36,46 C40,37 40,27 36,18 C32,10 26,3 18,4Z" fill="#9e2014" stroke="#5e0c08" stroke-width="1.5"/>
+            <!-- Left kidney medulla (inner lighter zone) -->
+            <path d="M18,10 C12,12 8,19 8,27 C8,36 12,46 18,49 C23,52 29,49 32,42 C35,35 35,27 32,20 C29,14 24,9 18,10Z" fill="#7a1610" stroke="none"/>
+            <!-- Left kidney hilum (indentation + renal pelvis) -->
+            <path d="M32,24 Q37,27 32,30" stroke="#5e0c08" stroke-width="2" fill="none"/>
+            <ellipse cx="34" cy="27" rx="3" ry="4" fill="#c84830"/>
+            <!-- Left sheen -->
+            <path d="M7,14 C5,20 4,30 6,40" stroke="rgba(220,120,110,0.40)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+
+            <!-- Right kidney cortex (mirrored) -->
+            <path d="M66,4 C76,6 82,15 82,27 C82,40 76,52 67,56 C60,59 52,55 48,46 C44,37 44,27 48,18 C52,10 58,3 66,4Z" fill="#9e2014" stroke="#5e0c08" stroke-width="1.5"/>
+            <!-- Right kidney medulla -->
+            <path d="M66,10 C72,12 76,19 76,27 C76,36 72,46 66,49 C61,52 55,49 52,42 C49,35 49,27 52,20 C55,14 60,9 66,10Z" fill="#7a1610" stroke="none"/>
+            <!-- Right kidney hilum -->
+            <path d="M52,24 Q47,27 52,30" stroke="#5e0c08" stroke-width="2" fill="none"/>
+            <ellipse cx="50" cy="27" rx="3" ry="4" fill="#c84830"/>
+            <!-- Right sheen -->
+            <path d="M77,14 C79,20 80,30 78,40" stroke="rgba(220,120,110,0.40)" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+
+            <!-- Central aorta (red) -->
+            <rect x="39" y="12" width="6" height="32" rx="3" fill="#cc1c1c"/>
+            <!-- Left renal artery -->
+            <path d="M39,25 L34,27" stroke="#cc1c1c" stroke-width="4" stroke-linecap="round"/>
+            <!-- Right renal artery -->
+            <path d="M45,25 L50,27" stroke="#cc1c1c" stroke-width="4" stroke-linecap="round"/>
+            <!-- Left ureter -->
+            <path d="M34,31 Q33,46 34,56" stroke="#b8900a" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+            <!-- Right ureter -->
+            <path d="M50,31 Q51,46 50,56" stroke="#b8900a" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+          </svg>
+        </span>
+        <span>Kidney</span>
+      </button>
+    </div>
+    <div class="diff-label">Choose Difficulty</div>
+    <div class="diff-row">
+      <button class="diff-btn sel" data-diff="easy" onclick="selectDiff('easy')">
+        <span class="diff-icon">🟢</span>Easy<span style="font-size:0.65rem;font-weight:500;color:var(--muted)">Major parts</span>
+      </button>
+      <button class="diff-btn" data-diff="medium" onclick="selectDiff('medium')">
+        <span class="diff-icon">🟡</span>Medium<span style="font-size:0.65rem;font-weight:500;color:var(--muted)">Valves & vessels</span>
+      </button>
+      <button class="diff-btn" data-diff="hard" onclick="selectDiff('hard')">
+        <span class="diff-icon">🔴</span>Hard<span style="font-size:0.65rem;font-weight:500;color:var(--muted)">Advanced</span>
+      </button>
+    </div>
+    <button class="start-btn" onclick="startGame()">▶ Start Game</button>
+  </div>
+</div>
+
+<!-- ═══ GAME SCREEN ═══ -->
+<div class="screen hidden" id="gameScreen" style="justify-content:flex-start;padding:0;">
+  <div class="feedback-overlay" id="feedbackOverlay"></div>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;">
+      <button class="hud-home-btn" onclick="goHome()">⌂ Home</button>
+      <div class="hud-score">
+        <div class="hud-score-label">Score</div>
+        <div class="hud-score-val" id="hudScore">0</div>
+      </div>
+    </div>
+    <div class="hud-center">
+      <div class="hud-diff-badge easy" id="hudDiff">EASY</div>
+      <div class="hud-q-counter" id="hudQ">Q 1 / 8</div>
+    </div>
+    <div class="timer-wrap">
+      <svg class="timer-svg" viewBox="0 0 52 52">
+        <circle class="timer-bg" cx="26" cy="26" r="22"/>
+        <circle class="timer-arc" id="timerArc" cx="26" cy="26" r="22" stroke-dasharray="138.2" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-num" id="timerNum">15</div>
+    </div>
+  </div>
+
+  <!-- 3D VIEWPORT -->
+  <div class="viewport-wrap" id="viewportWrap">
+    <canvas id="threeCanvas"></canvas>
+    <!-- Sketchfab embed -->
+    <div id="sfWrap" style="display:none;position:absolute;top:0;left:0;width:100%;height:100%;z-index:2;background:#060d1a">
+      <iframe id="sfIframe" allowfullscreen mozallowfullscreen="true" webkitallowfullscreen="true"
+        style="width:100%;height:100%;border:none;display:block;background:#060d1a"></iframe>
+      <!-- blocks Sketchfab branding bar -->
+      <div id="sfAdBlock" style="position:absolute;top:0;left:0;right:0;height:54px;z-index:10;background:#060d1a;pointer-events:auto;"></div>
+    </div>
+    <div class="part-labels" id="partLabels"></div>
+    <div class="target-callout" id="targetCallout" style="top:12px;left:50%;transform:translateX(-50%)">🔴 Identify the highlighted part</div>
+    <div class="drag-hint" id="dragHint">⟳ Drag to rotate · Pinch to zoom</div>
+  </div>
+
+  <!-- QUIZ PANEL -->
+  <div class="quiz-panel" id="quizPanel">
+    <div class="question-text" id="questionText">Which part is highlighted?</div>
+    <div class="question-sub" id="questionSub"></div>
+    <div class="opts-grid" id="optsGrid"></div>
+    <div class="hint-bar">
+      <button class="hint-btn-sm" id="hintBtn" onclick="showHint()">💡 Hint</button>
+      <div class="hint-text-inline" id="hintText"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ RESULTS SCREEN ═══ -->
+<div class="screen hidden" id="resultsScreen">
+  <div class="results-card">
+    <span class="result-emoji" id="resultEmoji">🏆</span>
+    <div class="result-title" id="resultTitle">Excellent!</div>
+    <div class="result-score-big" id="resultScore">0</div>
+    <div class="result-pts-label">points earned</div>
+    <div class="result-stats">
+      <div class="stat-box">
+        <div class="stat-val" style="color:var(--correct)" id="resCorrect">0</div>
+        <div class="stat-lbl">✅ Correct</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" style="color:var(--gold)" id="resBonus">0</div>
+        <div class="stat-lbl">⚡ Bonus</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" style="color:var(--red)" id="resWrong">0</div>
+        <div class="stat-lbl">❌ Missed</div>
+      </div>
+    </div>
+    <button class="play-again-btn" onclick="playAgain()">↺ Play Again</button>
+    <button class="home-btn" onclick="goHome()">⌂ Home</button>
+  </div>
+</div>
+
+</div><!-- #app -->
+
+<script>
+// ═══════════════════════════════════════
+// QUESTION BANK
+// ═══════════════════════════════════════
+const questionBank = {
+  heart: {
+    easy: [
+      { part:'leftVentricle', q:'Which part pumps oxygenated blood to the whole body?', hint:'It\'s the largest and strongest chamber of the heart.', color:0xff2244 },
+      { part:'rightVentricle', q:'Which chamber pumps deoxygenated blood to the lungs?', hint:'This chamber sits on the right side, sending blood for oxygenation.', color:0xff6633 },
+      { part:'leftAtrium', q:'Which chamber receives oxygenated blood from the lungs?', hint:'It receives blood from the pulmonary veins on the upper-left.', color:0xff4466 },
+      { part:'rightAtrium', q:'Which chamber receives deoxygenated blood from the body?', hint:'Blood from the vena cava drains into this upper-right chamber.', color:0xff8844 },
+      { part:'aorta', q:'Which vessel carries oxygenated blood from the heart to the body?', hint:'The largest artery in the body, arching out from the left ventricle.', color:0x44aaff },
+      { part:'pulmonaryArtery', q:'Which vessel carries blood from the heart to the lungs?', hint:'Despite being an artery, it carries deoxygenated blood.', color:0x6655ff },
+      { part:'superiorVenaCava', q:'Which vessel brings blood from the upper body to the heart?', hint:'It enters the right atrium from above.', color:0x3399ff },
+      { part:'inferiorVenaCava', q:'Which vessel brings blood from the lower body to the heart?', hint:'It enters the right atrium from below.', color:0x2288ee },
+    ],
+    medium: [
+      { part:'mitralValve', q:'Which valve controls blood flow between left atrium and left ventricle?', hint:'Also called the bicuspid valve — it has two leaflets.', color:0xff44aa },
+      { part:'tricuspidValve', q:'Which valve has three leaflets on the right side?', hint:'Located between right atrium and right ventricle.', color:0xff6600 },
+      { part:'aorticValve', q:'Which valve prevents backflow from the aorta into the left ventricle?', hint:'It opens when the left ventricle contracts.', color:0x00ccff },
+      { part:'pulmonicValve', q:'Which valve sits between the right ventricle and pulmonary artery?', hint:'Also called the pulmonary semilunar valve.', color:0x8844ff },
+      { part:'coronaryArtery', q:'Which vessels supply blood to the heart muscle itself?', hint:'Blockage here causes a heart attack (myocardial infarction).', color:0xffaa00 },
+      { part:'pulmonaryVein', q:'Which vessels carry oxygenated blood from lungs back to the heart?', hint:'Despite being veins, they carry oxygen-rich blood.', color:0xff3366 },
+      { part:'interventricularSeptum', q:'Which wall separates the two ventricles?', hint:'A defect here is called a ventricular septal defect (VSD).', color:0xcc4422 },
+      { part:'papillaryMuscle', q:'Which muscles anchor the valve leaflets to prevent backflow?', hint:'They connect to valves via chordae tendineae.', color:0xdd3355 },
+    ],
+    hard: [
+      { part:'sinoatrialNode', q:'Which structure is the natural pacemaker of the heart?', hint:'Located in the right atrium wall — initiates electrical impulses.', color:0xffff00 },
+      { part:'atrioventricularNode', q:'Which node delays the electrical signal between atria and ventricles?', hint:'Abbreviated AV node — creates the essential 0.1s pause.', color:0xffee00 },
+      { part:'bundleOfHis', q:'Which conduction pathway transmits impulses through the septum?', hint:'Named after Wilhelm His Jr. — part of the cardiac conduction system.', color:0xaaff00 },
+      { part:'chordaeTendineae', q:'Which cord-like structures prevent valve leaflets from everting?', hint:'Latin for "tendinous cords" — connect papillary muscles to valve cusps.', color:0xff8800 },
+      { part:'pericardium', q:'Which double-walled sac surrounds and protects the heart?', hint:'Inflammation of this structure is called pericarditis.', color:0x88ccff },
+      { part:'myocardium', q:'Which thick muscular layer makes up the bulk of the heart wall?', hint:'It\'s the actual contractile muscle tissue of the heart.', color:0xdd3300 },
+      { part:'endocardium', q:'Which layer lines the inner chambers of the heart?', hint:'The innermost lining — it\'s continuous with blood vessel endothelium.', color:0xff5588 },
+      { part:'epicardium', q:'Which layer forms the outermost surface of the heart?', hint:'Also called the visceral pericardium — the outer coat of the heart.', color:0xffcc44 },
+    ]
+  },
+  brain: {
+    easy: [
+      { part:'cerebralCortex', q:'Which part of the brain is responsible for higher thinking and consciousness?', hint:'The outer wrinkled layer forming the largest part of the brain.', color:0xff6688 },
+      { part:'cerebellum', q:'Which brain structure coordinates balance and fine motor movements?', hint:'Located at the posterior, inferior part of the brain.', color:0xff8844 },
+      { part:'brainstem', q:'Which structure connects the brain to the spinal cord and controls basic life functions?', hint:'Controls breathing, heart rate, and blood pressure.', color:0xff4455 },
+      { part:'frontalLobe', q:'Which lobe controls decision-making, personality, and voluntary movement?', hint:'Located at the front of the brain — behind the forehead.', color:0xff3366 },
+      { part:'temporalLobe', q:'Which lobe processes hearing and language comprehension?', hint:'Located on the sides of the brain, above the ears.', color:0xffaa33 },
+      { part:'parietalLobe', q:'Which lobe processes sensory information like touch and spatial awareness?', hint:'Located at the top-back of the brain.', color:0xff6633 },
+      { part:'occipitalLobe', q:'Which lobe is primarily responsible for processing visual information?', hint:'Located at the very back of the brain.', color:0xff2255 },
+      { part:'medullaOblongata', q:'Which brain structure controls automatic functions like breathing and heartbeat?', hint:'The lowest part of the brainstem, connects to spinal cord.', color:0xff5544 },
+    ],
+    medium: [
+      { part:'thalamus', q:'Which brain structure acts as the relay station for sensory signals?', hint:'Located deep in the center — routes signals to the cortex.', color:0xff88cc },
+      { part:'hypothalamus', q:'Which structure regulates body temperature, hunger, and hormones?', hint:'Below the thalamus — controls the pituitary gland.', color:0xffaa88 },
+      { part:'hippocampus', q:'Which brain structure is critical for forming new long-term memories?', hint:'Sea-horse shaped, located in the medial temporal lobe.', color:0xff66aa },
+      { part:'amygdala', q:'Which almond-shaped structure processes emotions, especially fear?', hint:'Part of the limbic system — closely linked to the hippocampus.', color:0xff8877 },
+      { part:'corpusCallosum', q:'Which structure connects the left and right cerebral hemispheres?', hint:'A thick band of white matter fibers in the center of the brain.', color:0xccccff },
+      { part:'cerebralCortex', q:'Which region contains the motor cortex that controls voluntary movement?', hint:'The frontal lobe\'s posterior portion — the precentral gyrus.', color:0xff4477 },
+      { part:'cerebellum', q:'Which structure processes timing and coordination of voluntary motor acts?', hint:'Damage causes ataxia — uncoordinated, staggering movements.', color:0xff7744 },
+      { part:'brainstem', q:'Which structure contains the reticular activating system controlling alertness?', hint:'The ARAS passes through the brainstem — damage causes coma.', color:0xff4466 },
+    ],
+    hard: [
+      { part:'thalamus', q:'Which thalamic nucleus relays visual signals to the occipital cortex?', hint:'The lateral geniculate nucleus — part of the visual pathway.', color:0xffccee },
+      { part:'hypothalamus', q:'Which hypothalamic nucleus controls the circadian rhythm?', hint:'The suprachiasmatic nucleus — the brain\'s biological clock.', color:0xffbbaa },
+      { part:'hippocampus', q:'Which memory process does the hippocampus primarily support?', hint:'It consolidates short-term memories into long-term storage.', color:0xff88cc },
+      { part:'amygdala', q:'Which pathway carries fear signals from amygdala to hypothalamus?', hint:'The "low road" — direct subcortical fear pathway bypassing cortex.', color:0xff9988 },
+      { part:'corpusCallosum', q:'What is the condition when the corpus callosum is surgically severed?', hint:'Split-brain syndrome — used to treat severe epilepsy.', color:0xccddff },
+      { part:'medullaOblongata', q:'Which cranial nerve nuclei are found in the medulla oblongata?', hint:'CN IX, X, XI, XII — vagus, glossopharyngeal, accessory, hypoglossal.', color:0xff6655 },
+      { part:'cerebellum', q:'Which cerebellar circuit provides the main output to the motor cortex?', hint:'Dentate nucleus → thalamus → motor cortex pathway.', color:0xff8855 },
+      { part:'frontalLobe', q:'Which area of the frontal lobe is associated with speech production?', hint:'Broca\'s area — in the left inferior frontal gyrus.', color:0xff4488 },
+    ]
+  },
+  liver: {
+    easy: [
+      { part:'rightLobe', q:'Which is the larger lobe of the liver?', hint:'It makes up about 60% of the liver mass.', color:0xff6633 },
+      { part:'leftLobe', q:'Which smaller lobe of the liver extends toward the stomach?', hint:'Separated from the right lobe by the falciform ligament.', color:0xff8844 },
+      { part:'gallbladder', q:'Which organ stores bile produced by the liver?', hint:'A small pear-shaped sac on the inferior surface of the liver.', color:0x88cc22 },
+      { part:'portalVein', q:'Which vessel brings nutrient-rich blood from the intestines to the liver?', hint:'It carries absorbed nutrients from the GI tract for processing.', color:0xaa44cc },
+      { part:'hepaticArtery', q:'Which vessel supplies oxygenated blood to the liver?', hint:'A branch of the celiac artery — one of the two hepatic inputs.', color:0xff3322 },
+      { part:'hepaticVein', q:'Which vessels drain processed blood from the liver to the inferior vena cava?', hint:'There are typically 3 — left, middle, and right.', color:0x2244cc },
+      { part:'rightLobe', q:'Which part of the liver performs glycogen storage and detoxification?', hint:'All hepatocytes do this — the largest mass is in the right lobe.', color:0xff5533 },
+      { part:'gallbladder', q:'What is bile\'s function in digestion?', hint:'It emulsifies fats — breaks large fat droplets into smaller ones.', color:0x66cc22 },
+    ],
+    medium: [
+      { part:'bileduct', q:'Which duct carries bile from the liver and gallbladder to the duodenum?', hint:'The common bile duct joins the pancreatic duct at the ampulla of Vater.', color:0xcccc22 },
+      { part:'portalVein', q:'What is portal hypertension?', hint:'Increased pressure in the portal vein — often caused by liver cirrhosis.', color:0xaa33cc },
+      { part:'hepaticLobules', q:'What is the functional unit of the liver?', hint:'A hexagonal arrangement of hepatocytes around a central vein.', color:0xff7744 },
+      { part:'centralVein', q:'Which vein drains blood from the center of each hepatic lobule?', hint:'It\'s the center of the lobule — drains into hepatic veins.', color:0x3355ee },
+      { part:'kupfferCells', q:'Which specialized macrophages reside in the liver sinusoids?', hint:'Named after Karl Wilhelm von Kupffer — they engulf old red blood cells.', color:0xff8833 },
+      { part:'sinusoids', q:'Which hepatic channels allow blood to mix with hepatocytes for processing?', hint:'Sinusoids are wide, permeable capillaries unique to the liver.', color:0xff6644 },
+      { part:'gallbladder', q:'What is cholecystitis?', hint:'Inflammation of the gallbladder — often caused by gallstones.', color:0x88cc11 },
+      { part:'hepaticArtery', q:'What percentage of the liver\'s blood supply comes from the portal vein vs hepatic artery?', hint:'About 75% portal vein, 25% hepatic artery.', color:0xff4422 },
+    ],
+    hard: [
+      { part:'hepaticLobules', q:'What are the three zones of the hepatic lobule?', hint:'Zone 1 (periportal), Zone 2 (midzonal), Zone 3 (centrilobular).', color:0xff8844 },
+      { part:'kupfferCells', q:'What is the embryological origin of Kupffer cells?', hint:'They derive from monocytes — the mononuclear phagocyte system.', color:0xff7733 },
+      { part:'sinusoids', q:'Which cells line the hepatic sinusoids and have fenestrae?', hint:'Liver sinusoidal endothelial cells (LSECs) — lack a basement membrane.', color:0xff6655 },
+      { part:'portalVein', q:'Which triad of structures runs together in the portal canal?', hint:'Portal vein branch, hepatic artery branch, and bile ductule.', color:0xaa44dd },
+      { part:'bileduct', q:'What is choledocholithiasis?', hint:'Stones in the common bile duct — can cause obstructive jaundice.', color:0xddcc22 },
+      { part:'centralVein', q:'Zone 3 hepatocytes near the central vein are most susceptible to which injury?', hint:'Ischemic necrosis and acetaminophen toxicity — least O2, most CYP2E1.', color:0x4466ff },
+      { part:'rightLobe', q:'Which liver function involves the urea cycle?', hint:'Conversion of toxic ammonia to urea for excretion via kidneys.', color:0xff6633 },
+      { part:'leftLobe', q:'What is the significance of the caudate lobe in portal hypertension?', hint:'It has direct venous drainage to IVC, so it hypertrophies in cirrhosis.', color:0xff8855 },
+    ]
+  },
+  lungs: {
+    easy: [
+      { part:'rightLung', q:'Which lung has three lobes?', hint:'The right lung is larger and divided into upper, middle, and lower lobes.', color:0xff6688 },
+      { part:'leftLung', q:'Which lung has only two lobes?', hint:'The cardiac notch accommodates the heart — reducing the left lung\'s size.', color:0xff4466 },
+      { part:'trachea', q:'Which airway tube connects the throat to the bronchi?', hint:'Also called the windpipe — reinforced by C-shaped cartilage rings.', color:0xccccaa },
+      { part:'bronchi', q:'Which airways branch from the trachea into each lung?', hint:'The trachea splits at the carina into right and left main bronchi.', color:0xbbbb99 },
+      { part:'alveoli', q:'Which tiny air sacs are the site of gas exchange?', hint:'Oxygen enters blood and CO2 exits here — surrounded by capillaries.', color:0xffccee },
+      { part:'diaphragm', q:'Which dome-shaped muscle is the primary muscle of breathing?', hint:'When it contracts and flattens, air rushes into the lungs.', color:0xffaa88 },
+      { part:'pulmonaryVessels', q:'What carries deoxygenated blood from heart to lungs for oxygenation?', hint:'The pulmonary arteries — uniquely, arteries that carry deoxygenated blood.', color:0x3355dd },
+      { part:'leftLung', q:'What is the cardiac notch?', hint:'An indentation on the medial surface of the left lung that accommodates the heart.', color:0xff5577 },
+    ],
+    medium: [
+      { part:'pleuralCavity', q:'Which fluid-filled space surrounds the lungs and reduces friction?', hint:'Contains pleural fluid between the visceral and parietal pleura.', color:0x88ccff },
+      { part:'alveoli', q:'Which cells line the alveoli and produce surfactant?', hint:'Type II pneumocytes — surfactant reduces surface tension preventing collapse.', color:0xffccdd },
+      { part:'bronchi', q:'What is the angle difference between left and right main bronchi?', hint:'Right bronchus is more vertical (~25°) vs left (~45°) — affects aspiration.', color:0xcccc88 },
+      { part:'hilum', q:'Which region is the entry/exit point for bronchi, vessels, and nerves?', hint:'The root of the lung — structures enter through this medial gateway.', color:0xff8899 },
+      { part:'trachea', q:'Which cartilage forms the epiglottis that protects the trachea during swallowing?', hint:'The epiglottis — elastic cartilage that flips over the larynx.', color:0xddddaa },
+      { part:'pulmonaryVessels', q:'How many pulmonary veins return oxygenated blood to the heart?', hint:'Four total — two from each lung, entering the left atrium.', color:0x2244cc },
+      { part:'alveoli', q:'What is the respiratory membrane thickness?', hint:'About 0.5 micrometers — allows rapid diffusion of O2 and CO2.', color:0xffddee },
+      { part:'diaphragm', q:'Which nerve innervates the diaphragm?', hint:'The phrenic nerve (C3, C4, C5) — "C3,4,5 keep the diaphragm alive."', color:0xff9977 },
+    ],
+    hard: [
+      { part:'alveoli', q:'What is the V/Q ratio and what happens when it approaches infinity?', hint:'Ventilation/perfusion ratio — dead space when alveoli are ventilated but not perfused.', color:0xffddcc },
+      { part:'pleuralCavity', q:'What is a tension pneumothorax?', hint:'Air trapped in pleural space collapses the lung and shifts mediastinum.', color:0x99ddff },
+      { part:'pulmonaryVessels', q:'What is Euler-Liljestrand mechanism?', hint:'Hypoxic pulmonary vasoconstriction — diverts blood from poorly ventilated areas.', color:0x3366dd },
+      { part:'alveoli', q:'Which surfactant component is most critical for lowering surface tension?', hint:'Dipalmitoylphosphatidylcholine (DPPC) — makes up ~70% of surfactant lipids.', color:0xffccdd },
+      { part:'bronchi', q:'What is the mucociliary escalator?', hint:'Cilia beating mucus upward to trap and remove inhaled particles.', color:0xddcc88 },
+      { part:'trachea', q:'At what vertebral level does the trachea bifurcate into the main bronchi?', hint:'At the sternal angle (angle of Louis) — T4/T5 vertebral level.', color:0xccccbb },
+      { part:'hilum', q:'What lymph nodes at the hilum are enlarged in sarcoidosis?', hint:'Hilar lymphadenopathy — bilateral "potato nodes" on chest X-ray.', color:0xffaabb },
+      { part:'rightLung', q:'Which lobe of the right lung is most commonly affected by aspiration pneumonia?', hint:'The right lower lobe — right bronchus is more vertical, aspiration falls in.', color:0xff8899 },
+    ]
+  },
+  kidney: {
+    easy: [
+      { part:'cortex', q:'Which outer region of the kidney filters blood?', hint:'Contains glomeruli and Bowman\'s capsules — the filtration units.', color:0xdd8866 },
+      { part:'medulla', q:'Which inner region of the kidney contains the renal pyramids?', hint:'Urine drains from here into the renal pelvis.', color:0xcc6644 },
+      { part:'renalPelvis', q:'Which funnel-shaped structure collects urine from the kidney?', hint:'It narrows to become the ureter, carrying urine to the bladder.', color:0xeeaa44 },
+      { part:'ureter', q:'Which tube carries urine from the kidney to the bladder?', hint:'About 25–30 cm long — has three natural constriction points.', color:0xddcc66 },
+      { part:'renalArtery', q:'Which artery delivers blood to the kidney for filtration?', hint:'Branches directly from the abdominal aorta — receives 25% of cardiac output.', color:0xff4433 },
+      { part:'renalVein', q:'Which vessel returns filtered blood from the kidney to circulation?', hint:'Drains into the inferior vena cava.', color:0x2244bb },
+      { part:'cortex', q:'Where does glomerular filtration take place in the kidney?', hint:'In the renal corpuscles located in the outer layer of the kidney.', color:0xdd9977 },
+      { part:'medulla', q:'Which kidney structure concentrates urine using the countercurrent mechanism?', hint:'The loops of Henle and collecting ducts in the inner kidney.', color:0xcc5533 },
+    ],
+    medium: [
+      { part:'nephron', q:'What is the functional unit of the kidney?', hint:'Over 1 million per kidney — each filters blood and produces urine.', color:0xffaa55 },
+      { part:'glomerulus', q:'Which tuft of capillaries is responsible for ultrafiltration?', hint:'Sits inside Bowman\'s capsule — filters about 180L of fluid per day.', color:0xff6644 },
+      { part:'bowmansCapsule', q:'Which cup-shaped structure surrounds the glomerulus?', hint:'Collects filtrate from the glomerulus to begin tubular processing.', color:0xffcc88 },
+      { part:'proximalTubule', q:'Which nephron segment reabsorbs the most water and solutes?', hint:'About 65% of filtered Na+, water, and glucose is reclaimed here.', color:0xddaa66 },
+      { part:'loopOfHenle', q:'Which hairpin loop creates the concentration gradient in the medulla?', hint:'Descending limb is water-permeable; ascending limb pumps out salt.', color:0xdd8855 },
+      { part:'distalTubule', q:'Which nephron segment is regulated by aldosterone for sodium reabsorption?', hint:'Fine-tunes electrolyte balance under hormonal control.', color:0xcc7744 },
+      { part:'collectingDuct', q:'Which duct is regulated by ADH to control water reabsorption?', hint:'ADH (vasopressin) makes it permeable to water — concentrates urine.', color:0xbb6633 },
+      { part:'renalPelvis', q:'What are the calyces that funnel urine into the renal pelvis?', hint:'Major calyces collect from minor calyces — like a funnel system.', color:0xeeaa44 },
+    ],
+    hard: [
+      { part:'glomerulus', q:'What is the glomerular filtration rate (GFR) in a healthy adult?', hint:'About 125 mL/min or ~180 L/day — 99% is reabsorbed.', color:0xff7755 },
+      { part:'nephron', q:'Which hormone stimulates the kidney to produce erythropoietin?', hint:'EPO is released in response to low O2 — stimulates red blood cell production.', color:0xffbb66 },
+      { part:'loopOfHenle', q:'What is the countercurrent multiplier mechanism?', hint:'Creates an osmotic gradient in the medulla — enables urine concentration.', color:0xdd9966 },
+      { part:'collectingDuct', q:'What is the role of aquaporin-2 channels in the collecting duct?', hint:'Inserted by ADH — allows water to follow the osmotic gradient.', color:0xcc7744 },
+      { part:'proximalTubule', q:'Which transporter reabsorbs glucose in the proximal tubule?', hint:'SGLT2 (sodium-glucose cotransporter 2) — target of diabetes drugs.', color:0xddbb77 },
+      { part:'glomerulus', q:'What causes nephrotic syndrome vs nephritic syndrome?', hint:'Nephrotic = proteinuria + edema; nephritic = hematuria + hypertension.', color:0xff6655 },
+      { part:'renalArtery', q:'What is renal artery stenosis and how does it cause hypertension?', hint:'Reduced renal perfusion activates RAAS — angiotensin II raises BP.', color:0xff4433 },
+      { part:'cortex', q:'Which cells in the juxtaglomerular apparatus secrete renin?', hint:'JG cells (granular cells) — respond to low BP and sympathetic stimulation.', color:0xee8855 },
+    ]
+  }
+};
+
+// Pool of wrong answer distractors per organ per difficulty
+const distractors = {
+  heart: {
+    easy: ['Aorta','Left Atrium','Right Atrium','Left Ventricle','Right Ventricle','Pulmonary Artery','Superior Vena Cava','Inferior Vena Cava','Pulmonary Vein'],
+    medium: ['Mitral Valve','Tricuspid Valve','Aortic Valve','Pulmonic Valve','Coronary Artery','Pulmonary Vein','Interventricular Septum','Papillary Muscle','Chordae Tendineae'],
+    hard: ['SA Node (Pacemaker)','AV Node','Bundle of His','Chordae Tendineae','Pericardium','Myocardium','Endocardium','Epicardium','Purkinje Fibers','Left Bundle Branch']
+  },
+  brain: {
+    easy: ['Cerebral Cortex','Cerebellum','Brainstem','Frontal Lobe','Temporal Lobe','Parietal Lobe','Occipital Lobe','Medulla Oblongata'],
+    medium: ['Thalamus','Hypothalamus','Hippocampus','Amygdala','Corpus Callosum','Cerebral Cortex','Cerebellum','Brainstem','Frontal Lobe'],
+    hard: ['Thalamus','Hypothalamus','Hippocampus','Amygdala','Corpus Callosum','Medulla Oblongata','Cerebellum','Frontal Lobe','Cerebral Artery','Occipital Lobe']
+  },
+  liver: {
+    easy: ['Right Lobe','Left Lobe','Gallbladder','Portal Vein','Hepatic Artery','Hepatic Vein','Bile Duct','Hepatic Lobules'],
+    medium: ['Bile Duct','Portal Vein','Hepatic Lobules','Central Vein','Kupffer Cells','Sinusoids','Gallbladder','Hepatic Artery','Right Lobe'],
+    hard: ['Hepatic Lobules','Kupffer Cells','Sinusoids','Portal Vein','Bile Duct','Central Vein','Right Lobe','Left Lobe','Hepatic Artery']
+  },
+  lungs: {
+    easy: ['Right Lung','Left Lung','Trachea','Bronchi','Alveoli','Diaphragm','Pulmonary Vessels','Pleural Cavity'],
+    medium: ['Pleural Cavity','Alveoli','Bronchi','Hilum','Trachea','Pulmonary Vessels','Diaphragm','Right Lung','Left Lung'],
+    hard: ['Alveoli','Pleural Cavity','Pulmonary Vessels','Bronchi','Trachea','Hilum','Right Lung','Left Lung','Diaphragm']
+  },
+  kidney: {
+    easy: ['Cortex','Medulla','Renal Pelvis','Ureter','Renal Artery','Renal Vein','Nephron','Glomerulus'],
+    medium: ['Nephron','Glomerulus','Bowman\'s Capsule','Proximal Tubule','Loop of Henle','Distal Tubule','Collecting Duct','Renal Pelvis','Cortex'],
+    hard: ['Glomerulus','Nephron','Loop of Henle','Collecting Duct','Proximal Tubule','Renal Artery','Cortex','Distal Tubule','Bowman\'s Capsule']
+  }
+};
+
+const partDisplayNames = {
+  // Heart
+  leftVentricle:'Left Ventricle', rightVentricle:'Right Ventricle',
+  leftAtrium:'Left Atrium', rightAtrium:'Right Atrium',
+  aorta:'Aorta', pulmonaryArtery:'Pulmonary Artery',
+  superiorVenaCava:'Superior Vena Cava', inferiorVenaCava:'Inferior Vena Cava',
+  mitralValve:'Mitral Valve', tricuspidValve:'Tricuspid Valve',
+  aorticValve:'Aortic Valve', pulmonicValve:'Pulmonic Valve',
+  coronaryArtery:'Coronary Artery', pulmonaryVein:'Pulmonary Vein',
+  interventricularSeptum:'Interventricular Septum', papillaryMuscle:'Papillary Muscle',
+  sinoatrialNode:'SA Node (Pacemaker)', atrioventricularNode:'AV Node',
+  bundleOfHis:'Bundle of His', chordaeTendineae:'Chordae Tendineae',
+  pericardium:'Pericardium', myocardium:'Myocardium',
+  endocardium:'Endocardium', epicardium:'Epicardium',
+  // Brain
+  cerebralCortex:'Cerebral Cortex', cerebellum:'Cerebellum',
+  brainstem:'Brainstem', frontalLobe:'Frontal Lobe',
+  temporalLobe:'Temporal Lobe', parietalLobe:'Parietal Lobe',
+  occipitalLobe:'Occipital Lobe', medullaOblongata:'Medulla Oblongata',
+  thalamus:'Thalamus', hypothalamus:'Hypothalamus',
+  hippocampus:'Hippocampus', amygdala:'Amygdala',
+  corpusCallosum:'Corpus Callosum', cerebralArtery:'Cerebral Artery',
+  // Liver
+  rightLobe:'Right Lobe', leftLobe:'Left Lobe',
+  gallbladder:'Gallbladder', portalVein:'Portal Vein',
+  hepaticArtery:'Hepatic Artery', hepaticVein:'Hepatic Vein',
+  bileduct:'Bile Duct', hepaticLobules:'Hepatic Lobules',
+  centralVein:'Central Vein', sinusoids:'Sinusoids', kupfferCells:'Kupffer Cells',
+  // Lungs
+  rightLung:'Right Lung', leftLung:'Left Lung',
+  trachea:'Trachea', bronchi:'Bronchi',
+  alveoli:'Alveoli', diaphragm:'Diaphragm',
+  pulmonaryVessels:'Pulmonary Vessels', pleuralCavity:'Pleural Cavity', hilum:'Hilum',
+  // Kidney
+  cortex:'Cortex', medulla:'Medulla',
+  renalPelvis:'Renal Pelvis', ureter:'Ureter',
+  renalArtery:'Renal Artery', renalVein:'Renal Vein',
+  nephron:'Nephron', glomerulus:'Glomerulus',
+  bowmansCapsule:'Bowman\'s Capsule', proximalTubule:'Proximal Tubule',
+  loopOfHenle:'Loop of Henle', distalTubule:'Distal Tubule',
+  collectingDuct:'Collecting Duct'
+};
+
+// ═══════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════
+let difficulty = 'easy';
+let currentOrgan = 'heart';
+let builtOrgan = null;      // which organ is currently built/rendering (for preload)
+let score = 0, qIndex = 0, qList = [], totalQ = 8;
+let timerInterval = null, timeLeft = 15, maxTime = 15;
+let hintUsed = false, answered = false;
+let stats = { correct:0, wrong:0, bonus:0 };
+let startTime = 0;
+
+// ═══════════════════════════════════════
+// THREE.JS SETUP
+// ═══════════════════════════════════════
+let scene, camera, renderer, organGroup;
+let isDragging = false, prevMouse = {x:0,y:0};
+let rotX = 0.3, rotY = 0.4;
+let targetRotX = 0.3, targetRotY = 0.4;
+let pinchStartDist = 0, pinchStartFov = 60;
+let highlightedMesh = null, highlightMat = null;
+let partMeshes = {};
+let animFrameId = null;
+let heartBodyMesh = null, activeGlowSphere = null;
+let sfApi = null, sfNodeMap = {};
+let sfHomeCam = null;   // model's own default camera framing (per-model scale) — used to frame every question
+let sfStructRoots = {}; // partKey → node instanceID for models with separable structures (kidney) — for hint isolation
+
+function initThree() {
+  const canvas = document.getElementById('threeCanvas');
+  const wrap = document.getElementById('viewportWrap');
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x060d1a);
+  scene.fog = new THREE.FogExp2(0x060d1a, 0.018);
+
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  camera = new THREE.PerspectiveCamera(60, w/h, 0.1, 100);
+  camera.position.set(0, 0, 4.5);
+
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(w, h);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  // Lighting — per-organ 5-point rig
+  const organLights = {
+    heart:     { ambient: 0x1a0a08, key: 0xfff4ec, rim: 0xff2244, fill: 0xffc0a0, under: 0x550011 },
+    brain:     { ambient: 0x0a0812, key: 0xf0e8ff, rim: 0x6622aa, fill: 0xffe0f0, under: 0x220833 },
+    liver:     { ambient: 0x070302, key: 0x685848, rim: 0x1c0404, fill: 0x3a2820, under: 0x0e0000 },
+    lungs:     { ambient: 0x080c14, key: 0xe8f4ff, rim: 0x2244aa, fill: 0xffccdd, under: 0x081828 },
+    kidney:    { ambient: 0x080a14, key: 0xf0e8ff, rim: 0x993322, fill: 0xffccaa, under: 0x200810 }
+  };
+  const L = organLights[currentOrgan] || organLights.heart;
+
+  scene.add(new THREE.AmbientLight(L.ambient, 0.55));
+
+  const keyLight = new THREE.DirectionalLight(L.key, 2.2);
+  keyLight.position.set(2.5, 4.5, 5); keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(L.rim, 0.9);
+  rimLight.position.set(-5, -1, -3); scene.add(rimLight);
+
+  const fillLight = new THREE.DirectionalLight(L.fill, 0.55);
+  fillLight.position.set(-2, 3, 3); scene.add(fillLight);
+
+  const underLight = new THREE.DirectionalLight(L.under, 0.35);
+  underLight.position.set(0, -5, 1); scene.add(underLight);
+
+  const specLight = new THREE.PointLight(0xffffff, 0.8, 12);
+  specLight.position.set(1.5, 2, 4); scene.add(specLight);
+
+  // Grid / ground glow
+  const gridHelper = new THREE.GridHelper(10, 20, 0x1e3a5f, 0x0d1b2e);
+  gridHelper.position.y = -2.5;
+  scene.add(gridHelper);
+
+  buildOrgan(currentOrgan);
+  setupInteraction(canvas, wrap);
+  animateThree();
+}
+
+function buildHeart() {
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+
+  // ── PBR MATERIALS ──
+  // Wet-flesh main tissue
+  const mkMat = (color, rough=0.55, metal=0.0, emInt=0.05) => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(color), emissive: new THREE.Color(color),
+    emissiveIntensity: emInt, roughness: rough, metalness: metal,
+    clearcoat: 0.22, clearcoatRoughness: 0.30
+  });
+  // Deep-groove / sulcus dark tissue
+  const mkGrooveMat = (color) => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(color), roughness: 0.82, metalness: 0.0,
+    clearcoat: 0.05
+  });
+
+  // ── HELPER: deform geometry vertices with a noise-like ridge function ──
+  // Simulates trabeculae (muscular ridges) on heart surface
+  function addRidges(pos, freq, amp, mask) {
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const r = Math.sqrt(x*x + y*y + z*z);
+      if (r < 0.001) continue;
+      const nx = x/r, ny = y/r, nz = z/r;
+      // pseudo-noise via trig
+      const ridge = Math.sin(nx*freq*7.3 + ny*freq*11.1) * Math.cos(nz*freq*9.7 + nx*freq*5.2) * amp;
+      const inMask = mask ? mask(x, y, z) : 1.0;
+      pos.setXYZ(i, x + nx*ridge*inMask, y + ny*ridge*inMask, z + nz*ridge*inMask);
+    }
+  }
+
+  // ── MAIN VENTRICULAR BODY ──
+  // Anatomically: a blunt cone — broad at base (top), tapers to left/inferior apex
+  function makeVentricleGeo() {
+    const geo = new THREE.SphereGeometry(1.0, 96, 72);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+
+      // Elongate vertically (heart taller than wide)
+      y *= 1.38;
+      // Slightly flatten front-to-back (depth < width)
+      z *= 0.82;
+
+      // Taper to apex: apex is inferior (bottom) and shifts left
+      if (y < 0) {
+        const t = Math.min(1.0, -y / 1.38);
+        const taper = 1.0 - t * 0.66;
+        x *= taper; z *= taper;
+        // apex shifts left and slightly anterior
+        if (t > 0.15) { x -= (t-0.15)*0.38; z += (t-0.15)*0.06; }
+      }
+
+      // Broad base — flare out at top where atria sit
+      if (y > 0.55) {
+        const e = y - 0.55;
+        x *= 1.0 + e*0.40; z *= 1.0 + e*0.18;
+        y = 0.55 + e * 0.50;
+      }
+
+      // Flatten anterior (front) surface — heart has a relatively flat sternocostal face
+      if (z > 0.48) z = 0.48 + (z-0.48)*0.72;
+
+      // Anterior interventricular sulcus — groove separating RV from LV on front surface
+      if (z > 0.12) {
+        const gxc = 0.10, gyw = 0.60;
+        const gw = Math.max(0, 1 - Math.abs(x - gxc) / 0.10);
+        const gl = Math.max(0, 1 - Math.abs(y + 0.04) / gyw);
+        const groove = gw * gl * 0.07;
+        z -= groove; x += groove * 0.08; // slight shadow offset
+      }
+
+      // Posterior interventricular sulcus (back)
+      if (z < -0.40) {
+        const gw2 = Math.max(0, 1 - Math.abs(x - 0.05) / 0.09);
+        const gl2 = Math.max(0, 1 - Math.abs(y + 0.10) / 0.55);
+        z += gw2 * gl2 * 0.06;
+      }
+
+      pos.setXYZ(i, x, y, z);
+    }
+    // Add subtle trabeculae ridges on lower half (ventricular surface)
+    addRidges(pos, 1.2, 0.018, (x,y,z) => y < 0.2 ? Math.min(1, (-y+0.2)/0.8) : 0);
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  heartBodyMesh = new THREE.Mesh(makeVentricleGeo(), mkMat(0x9a1520, 0.58, 0.0));
+  heartBodyMesh.scale.setScalar(0.88);
+  heartBodyMesh.castShadow = true; heartBodyMesh.receiveShadow = true;
+  heartBodyMesh.userData.partKey = 'leftVentricle';
+  heartBodyMesh.userData.baseColor = 0x9a1520;
+  organGroup.add(heartBodyMesh);
+  partMeshes['leftVentricle'] = heartBodyMesh;
+
+  // ── RIGHT VENTRICLE — crescent wrapping anterior-right of LV ──
+  function makeRVGeo() {
+    const geo = new THREE.SphereGeometry(0.70, 56, 42);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      // Very thin in Z (crescent cross section), wide in X
+      z *= 0.28; x *= 1.18; y *= 0.85;
+      // Taper inferior
+      if (y < -0.16) {
+        const t = Math.min(1, (-y-0.16)/0.65);
+        x *= 1-t*0.58; z *= 1-t*0.45;
+      }
+      // Remove posterior half — only show anterior
+      if (z < -0.05) z = -0.05;
+      pos.setXYZ(i, x, y, z);
+    }
+    addRidges(pos, 1.4, 0.016, (x,y,z) => y < 0.15 ? 1:0);
+    pos.needsUpdate = true; geo.computeVertexNormals(); return geo;
+  }
+  const rvMesh = new THREE.Mesh(makeRVGeo(), mkMat(0x8a1828, 0.60));
+  rvMesh.position.set(0.30, 0.04, 0.50);
+  rvMesh.castShadow = true;
+  rvMesh.userData.partKey = 'rightVentricle'; rvMesh.userData.baseColor = 0x7c1320;
+  organGroup.add(rvMesh); partMeshes['rightVentricle'] = rvMesh;
+
+  // ── CORONARY SULCUS (atrioventricular groove) ──
+  // Dark fat-filled groove running around heart between atria and ventricles
+  const makeSulcus = () => {
+    const geo = new THREE.TorusGeometry(0.76, 0.072, 14, 64);
+    const pos = geo.attributes.position;
+    // squash into oblique plane
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      z *= 0.62; x *= 1.04; pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true; geo.computeVertexNormals(); return geo;
+  };
+  const sulMesh = new THREE.Mesh(makeSulcus(), mkGrooveMat(0x3a0608));
+  sulMesh.position.set(0.04, 0.28, -0.02);
+  sulMesh.rotation.x = Math.PI * 0.30; sulMesh.rotation.z = 0.14;
+  sulMesh.scale.set(1.0, 1.0, 1.0);
+  sulMesh.castShadow = true; organGroup.add(sulMesh);
+
+  // ── LEFT ATRIUM — posterior/superior, receives pulmonary veins ──
+  function makeAtriumGeo(sx, sy, sz, ridgeAmp) {
+    const geo = new THREE.SphereGeometry(0.40, 40, 30);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      x *= sx; y *= sy; z *= sz;
+      pos.setXYZ(i, x, y, z);
+    }
+    addRidges(pos, 2.0, ridgeAmp, null);
+    pos.needsUpdate = true; geo.computeVertexNormals(); return geo;
+  }
+
+  const laMesh = new THREE.Mesh(makeAtriumGeo(1.12, 0.72, 1.02, 0.012), mkMat(0xaa1e2c, 0.52));
+  laMesh.position.set(-0.14, 0.70, -0.32);
+  laMesh.castShadow = true;
+  laMesh.userData.partKey = 'leftAtrium'; laMesh.userData.baseColor = 0xaa1e2c;
+  organGroup.add(laMesh); partMeshes['leftAtrium'] = laMesh;
+
+  // Left auricle — wrinkled finger-like appendage projecting anterolaterally
+  function makeAuricleGeo(flip) {
+    const geo = new THREE.SphereGeometry(0.22, 28, 20);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      x *= 1.10 * flip; y *= 0.58; z *= 0.62;
+      // Hook tip
+      if (x * flip > 0.12) { y -= (x*flip - 0.12)*0.35; z += (x*flip - 0.12)*0.22; }
+      pos.setXYZ(i, x, y, z);
+    }
+    addRidges(pos, 3.0, 0.020, null);
+    pos.needsUpdate = true; geo.computeVertexNormals(); return geo;
+  }
+  const lauMesh = new THREE.Mesh(makeAuricleGeo(-1), mkMat(0x901a28, 0.65));
+  lauMesh.position.set(-0.48, 0.56, 0.24); lauMesh.castShadow = true;
+  organGroup.add(lauMesh);
+
+  // ── RIGHT ATRIUM — right lateral, receives SVC & IVC ──
+  const raMesh = new THREE.Mesh(makeAtriumGeo(0.96, 0.78, 0.90, 0.011), mkMat(0x8c1c1a, 0.54));
+  raMesh.position.set(0.48, 0.66, -0.16);
+  raMesh.castShadow = true;
+  raMesh.userData.partKey = 'rightAtrium'; raMesh.userData.baseColor = 0x8c1c1a;
+  organGroup.add(raMesh); partMeshes['rightAtrium'] = raMesh;
+
+  // Right auricle
+  const rauMesh = new THREE.Mesh(makeAuricleGeo(1), mkMat(0x7a1618, 0.62));
+  rauMesh.position.set(0.60, 0.50, 0.28); rauMesh.castShadow = true;
+  organGroup.add(rauMesh);
+
+  // Crista terminalis — muscular ridge on RA inner wall (surface ridge on exterior)
+  const ctMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.032, 0.024, 0.46, 10), mkGrooveMat(0x5a0e0c));
+  ctMesh.position.set(0.58, 0.60, -0.08);
+  ctMesh.rotation.z = 0.20; ctMesh.rotation.x = 0.10;
+  organGroup.add(ctMesh);
+
+  // ── INVISIBLE MARKERS for quiz (interior structures) ──
+  const mkMarker = (key, p, sz=0.18) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0xffffff), emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0, transparent: true, opacity: 0, roughness: 0.5
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(sz, 12, 10), mat);
+    mesh.position.set(...p);
+    mesh.userData.partKey = key; mesh.userData.isMarker = true; mesh.userData.baseColor = 0xffffff;
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh;
+  };
+  mkMarker('mitralValve',            [-0.12, -0.02, 0.02], 0.13);
+  mkMarker('tricuspidValve',         [ 0.24, -0.04, 0.06], 0.12);
+  mkMarker('aorticValve',            [-0.06,  0.22, 0.02], 0.11);
+  mkMarker('pulmonicValve',          [ 0.20,  0.18, 0.07], 0.10);
+  mkMarker('interventricularSeptum', [ 0.06, -0.15, 0.0 ], 0.10);
+  mkMarker('papillaryMuscle',        [-0.08, -0.48, 0.13], 0.09);
+  mkMarker('sinoatrialNode',         [ 0.48,  0.66, 0.0 ], 0.08);
+  mkMarker('atrioventricularNode',   [ 0.12,  0.04, 0.0 ], 0.07);
+  mkMarker('bundleOfHis',            [ 0.05, -0.06, 0.0 ], 0.06);
+  mkMarker('chordaeTendineae',       [-0.08, -0.24, 0.13], 0.07);
+  mkMarker('pericardium',            [ 0.0,   0.0,  0.0 ], 0.13);
+  mkMarker('myocardium',             [ 0.0,   0.0,  0.03], 0.13);
+  mkMarker('endocardium',            [-0.06, -0.15, 0.06], 0.13);
+  mkMarker('epicardium',             [ 0.0,   0.0,  0.0 ], 0.13);
+
+  // ── VESSEL / TUBE HELPER ──
+  const mkTube = (key, pts, rad, color, emInt=0.06) => {
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(color), emissive: new THREE.Color(color),
+      emissiveIntensity: emInt, roughness: 0.32, metalness: 0.04,
+      clearcoat: 0.25, clearcoatRoughness: 0.28
+    });
+    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
+    const geo = new THREE.TubeGeometry(curve, 30, rad, 16, false);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.userData.partKey = key; mesh.userData.baseColor = new THREE.Color(color).getHex();
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh; return mesh;
+  };
+
+  // ── AORTA — ascending (posterior to PA), then sweeping arch ──
+  // Proper anatomy: aorta is behind/left of pulmonary trunk, arches over right PA
+  mkTube('aorta', [
+    [-0.04,  0.50,  0.02],
+    [-0.08,  0.78,  0.06],
+    [-0.18,  1.08,  0.08],
+    [-0.40,  1.30,  0.02],
+    [-0.68,  1.26, -0.10],
+    [-0.92,  1.06, -0.18]
+  ], 0.155, 0xc01828);
+
+  // Aortic root bulge (sinuses of Valsalva)
+  const aortRootGeo = new THREE.SphereGeometry(0.20, 24, 18);
+  const aortRoot = new THREE.Mesh(aortRootGeo, mkMat(0xb01624, 0.45));
+  aortRoot.position.set(-0.05, 0.50, 0.02); aortRoot.scale.set(1.0, 0.80, 0.90);
+  aortRoot.castShadow = true; organGroup.add(aortRoot);
+
+  // ── PULMONARY TRUNK — anterior/left, bifurcates ──
+  mkTube('pulmonaryArtery', [
+    [ 0.22,  0.46,  0.22],
+    [ 0.22,  0.74,  0.24],
+    [ 0.18,  1.04,  0.20]
+  ], 0.138, 0x2244bb);
+  // Right PA (runs posterior behind ascending aorta to right lung)
+  mkTube('pulmonaryArtery', [
+    [ 0.18,  1.04,  0.20],[ 0.48,  1.06,  0.06],[ 0.82,  0.94,  0.0]
+  ], 0.106, 0x2244bb);
+  // Left PA
+  mkTube('pulmonaryArtery', [
+    [ 0.18,  1.04,  0.20],[-0.06,  1.10,  0.06],[-0.34,  1.06, -0.04]
+  ], 0.094, 0x2244bb);
+
+  // ── SVC — short, straight, enters RA posterosuperiorly ──
+  mkTube('superiorVenaCava', [
+    [ 0.50,  1.56, -0.12],[ 0.48,  1.22, -0.10],[ 0.46,  0.88, -0.08]
+  ], 0.114, 0x1a3ea0);
+
+  // ── IVC — enters RA inferiorly ──
+  mkTube('inferiorVenaCava', [
+    [ 0.46, -0.56, -0.12],[ 0.48, -0.92, -0.06],[ 0.46, -1.28,  0.0]
+  ], 0.100, 0x1a3ea0);
+
+  // ── 4 PULMONARY VEINS — enter LA from both sides posteriorly ──
+  // Right superior PV
+  mkTube('pulmonaryVein', [[ 0.76, 0.64,-0.44],[ 0.42, 0.62,-0.30],[ 0.10, 0.60,-0.24]], 0.072, 0xaa1133);
+  // Right inferior PV
+  mkTube('pulmonaryVein', [[ 0.74, 0.40,-0.44],[ 0.40, 0.38,-0.30],[ 0.08, 0.36,-0.24]], 0.066, 0xaa1133);
+  // Left superior PV
+  mkTube('pulmonaryVein', [[-0.66, 0.64,-0.42],[-0.38, 0.62,-0.30],[-0.14, 0.60,-0.24]], 0.072, 0xaa1133);
+  // Left inferior PV
+  mkTube('pulmonaryVein', [[-0.68, 0.40,-0.42],[-0.40, 0.38,-0.30],[-0.14, 0.36,-0.24]], 0.066, 0xaa1133);
+
+  // ── CORONARY ARTERIES — on epicardial surface ──
+  // LAD (left anterior descending) in anterior interventricular groove
+  mkTube('coronaryArtery', [
+    [-0.02,  0.50,  0.46],[-0.02,  0.20,  0.56],
+    [ 0.00, -0.16,  0.52],[-0.04, -0.50,  0.44],[-0.12, -0.76,  0.28]
+  ], 0.048, 0xdd8800, 0.08);
+  // Diagonal branch of LAD
+  mkTube('coronaryArtery', [
+    [-0.02,  0.12,  0.54],[-0.24, -0.06,  0.52],[-0.42, -0.20,  0.44]
+  ], 0.030, 0xcc7700, 0.06);
+  // RCA — runs in coronary sulcus, right side, continues to posterior descending
+  mkTube('coronaryArtery', [
+    [ 0.12,  0.54,  0.44],[ 0.40,  0.44,  0.42],[ 0.66,  0.28,  0.28],
+    [ 0.74,  0.02,  0.08],[ 0.66, -0.24, -0.08],[ 0.40, -0.44, -0.22]
+  ], 0.042, 0xcc7700, 0.07);
+  // Circumflex artery — runs in left part of coronary sulcus
+  mkTube('coronaryArtery', [
+    [-0.04,  0.48,  0.42],[-0.28,  0.44,  0.36],[-0.52,  0.32,  0.18],
+    [-0.64,  0.08,  0.02],[-0.60, -0.20, -0.10]
+  ], 0.034, 0xbb6600, 0.06);
+
+  // ── CORONARY SINUS — posterior, drains venous blood to RA ──
+  mkTube('coronaryArtery', [
+    [-0.50, -0.10, -0.36],[-0.24, -0.12, -0.34],[ 0.10, -0.08, -0.32],[ 0.36, -0.04, -0.28]
+  ], 0.028, 0x3333aa, 0.04);
+
+  // ── APEX FAT PAD — small fatty yellow tissue at apex ──
+  const apexFat = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 14, 10),
+    new THREE.MeshPhysicalMaterial({ color: 0xd4a820, roughness: 0.70, metalness: 0.0, clearcoat: 0.05 })
+  );
+  apexFat.position.set(-0.30, -0.90, 0.08); apexFat.scale.set(1.2, 0.7, 0.9);
+  organGroup.add(apexFat);
+
+  // ── EPICARDIAL FAT — yellowish deposits in AV and interventricular grooves ──
+  [[0.02, 0.32, 0.45], [0.30, 0.24, 0.46], [-0.02, 0.20, 0.48]].forEach(p => {
+    const fat = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055 + Math.random()*0.02, 10, 8),
+      new THREE.MeshPhysicalMaterial({ color: 0xcda418, roughness: 0.72, metalness: 0.0 })
+    );
+    fat.position.set(...p); organGroup.add(fat);
+  });
+
+  // ── ANATOMICAL TILT ──
+  // Heart sits obliquely: apex inferior-left, base superior-right
+  // Long axis: ~45° between vertical and horizontal, tilted ~20° anteriorly
+  organGroup.rotation.z = -0.20;   // tilt apex to left
+  organGroup.rotation.x =  0.10;   // slight anterior tilt
+  organGroup.position.y =  0.05;   // raise slightly
+}
+
+function buildOrgan(organ) {
+  switch(organ) {
+    case 'brain':     buildBrainSketchfab();  break;
+    case 'liver':     buildLiverSketchfab();  break;
+    case 'lungs':     buildLungsSketchfab();  break;
+    case 'kidney':    buildKidneySketchfab(); break;
+    default:          buildHeartSketchfab();  break;
+  }
+  builtOrgan = organ;
+}
+
+// ═══════════════════════════════════════
+// HEART — SKETCHFAB EMBED
+// ═══════════════════════════════════════
+function buildHeartSketchfab() {
+  // Show Sketchfab pane, hide Three.js canvas
+  const sfWrap = document.getElementById('sfWrap');
+  const threeCanvas = document.getElementById('threeCanvas');
+  sfWrap.style.display = 'block';
+  threeCanvas.style.visibility = 'hidden';
+
+  // Update callout for explore mode
+  const callout = document.getElementById('targetCallout');
+  callout.innerHTML = '🫀 Rotate the model &amp; identify the structure';
+
+  // Update drag hint
+  document.getElementById('dragHint').textContent = '⟳ Drag to rotate · Scroll to zoom';
+
+  // Sketchfab anatomy positions — approximate 3D world coords for camera hints
+  // and fake Three.js markers so quiz system doesn't crash
+  const SF_PARTS = {
+    leftVentricle:         { pos:[-0.18,-0.42, 0.10], cam:{ eye:[-0.6,-0.8, 2.2], tgt:[-0.18,-0.42, 0] } },
+    rightVentricle:        { pos:[ 0.24,-0.30, 0.18], cam:{ eye:[ 0.8,-0.6, 2.2], tgt:[ 0.24,-0.30, 0] } },
+    leftAtrium:            { pos:[-0.20, 0.38,-0.20], cam:{ eye:[-0.5, 0.8,-1.8], tgt:[-0.20, 0.38,-0.2] } },
+    rightAtrium:           { pos:[ 0.28, 0.36,-0.18], cam:{ eye:[ 0.6, 0.8,-1.8], tgt:[ 0.28, 0.36,-0.2] } },
+    aorta:                 { pos:[-0.08, 0.76, 0.00], cam:{ eye:[-0.3, 2.2, 1.0], tgt:[-0.08, 0.76, 0] } },
+    pulmonaryArtery:       { pos:[ 0.12, 0.72, 0.12], cam:{ eye:[ 0.4, 2.2, 1.0], tgt:[ 0.12, 0.72, 0] } },
+    superiorVenaCava:      { pos:[ 0.34, 0.68,-0.10], cam:{ eye:[ 1.0, 1.8,-0.6], tgt:[ 0.34, 0.68,-0.1] } },
+    inferiorVenaCava:      { pos:[ 0.30,-0.58,-0.10], cam:{ eye:[ 0.8,-1.6,-0.6], tgt:[ 0.30,-0.58,-0.1] } },
+    aorticValve:           { pos:[-0.06, 0.08, 0.06], cam:{ eye:[-0.2, 0.3, 2.2], tgt:[-0.06, 0.08, 0] } },
+    mitralValve:           { pos:[-0.22, 0.06, 0.04], cam:{ eye:[-0.7, 0.2, 2.0], tgt:[-0.22, 0.06, 0] } },
+    tricuspidValve:        { pos:[ 0.22, 0.06, 0.04], cam:{ eye:[ 0.7, 0.2, 2.0], tgt:[ 0.22, 0.06, 0] } },
+    pulmonaryValve:        { pos:[ 0.10, 0.14, 0.10], cam:{ eye:[ 0.3, 0.5, 2.0], tgt:[ 0.10, 0.14, 0] } },
+    coronaryArtery:        { pos:[ 0.10,-0.04, 0.46], cam:{ eye:[ 0.3,-0.1, 2.4], tgt:[ 0.10,-0.04, 0.4] } },
+    interventricularSeptum:{ pos:[ 0.04,-0.22, 0.20], cam:{ eye:[ 0.1,-0.5, 2.2], tgt:[ 0.04,-0.22, 0] } },
+    pericardium:           { pos:[ 0.00, 0.00, 0.50], cam:{ eye:[ 0.0, 0.0, 2.6], tgt:[ 0.00, 0.00, 0] } },
+    pulmonaryVein:         { pos:[ 0.10, 0.44,-0.36], cam:{ eye:[ 0.3, 1.0,-2.0], tgt:[ 0.10, 0.44,-0.3] } }
+  };
+
+  // Fake Three.js organGroup — quiz system uses it, canvas is hidden so invisible
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  Object.entries(SF_PARTS).forEach(([key, data]) => {
+    const geo = new THREE.SphereGeometry(0.04, 6, 6);
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...data.pos);
+    mesh.userData.partKey = key;
+    mesh.userData.baseColor = 0xff3b5c;
+    mesh.userData.sfCam = data.cam;
+    organGroup.add(mesh);
+    partMeshes[key] = mesh;
+  });
+
+  // Init Sketchfab Viewer API
+  if (typeof Sketchfab === 'undefined') {
+    console.warn('Sketchfab API not loaded, falling back to Three.js heart');
+    sfWrap.style.display = 'none';
+    threeCanvas.style.visibility = 'visible';
+    callout.innerHTML = '🔴 Identify the highlighted part';
+    buildHeart();
+    return;
+  }
+
+  const iframe = document.getElementById('sfIframe');
+  const client = new Sketchfab(iframe);
+  sfApi = null;
+  sfNodeMap = {};
+  sfHomeCam = null;
+  sfStructRoots = {};
+
+  // Heart anatomy keyword → part key
+  const KEYWORDS = {
+    leftVentricle:    [/left[\s_-]?ven/i, /\blv\b/i],
+    rightVentricle:   [/right[\s_-]?ven/i, /\brv\b/i],
+    leftAtrium:       [/left[\s_-]?atr/i, /\bla\b/i],
+    rightAtrium:      [/right[\s_-]?atr/i, /\bra\b/i],
+    aorta:            [/\baorta\b/i, /ascending[\s_-]?aorta/i],
+    pulmonaryArtery:  [/pulmon.*art/i, /\bpa\b/i],
+    superiorVenaCava: [/superior.*vena/i, /\bsvc\b/i],
+    inferiorVenaCava: [/inferior.*vena/i, /\bivc\b/i],
+    aorticValve:      [/aortic.*val/i],
+    mitralValve:      [/mitral/i, /bicuspid/i],
+    tricuspidValve:   [/tricuspid/i],
+    pulmonaryValve:   [/pulmonic.*val/i, /pulmonary.*val/i],
+    coronaryArtery:   [/coronary/i],
+    interventricularSeptum: [/septum/i, /interventr/i],
+    pericardium:      [/pericard/i],
+    pulmonaryVein:    [/pulmon.*vein/i, /\bpv\b/i]
+  };
+
+  client.init('2edbedffae6b49ee97f919a8528329ba', {
+    autospin: 0.12,
+    ui_stop: 0,
+    ui_infos: 0,
+    ui_watermark: 0,
+    ui_controls: 1,
+    ui_fullscreen: 1,
+    camera: 0,
+    transparent: 0,
+    success: function(api) {
+      sfApi = api;
+      api.start();
+
+      api.addEventListener('viewerready', function() {
+        // Discover node names and try to map them to anatomy
+        api.getNodeMap(function(err, nodes) {
+          if (err) return;
+          const names = [];
+          Object.entries(nodes).forEach(([nodeId, node]) => {
+            if (!node.name) return;
+            names.push(node.name);
+            const nl = node.name.toLowerCase();
+            for (const [partKey, patterns] of Object.entries(KEYWORDS)) {
+              if (patterns.some(rx => rx.test(nl))) {
+                if (!sfNodeMap[partKey]) sfNodeMap[partKey] = nodeId;
+              }
+            }
+          });
+          console.log('[BioQuest] Heart nodes found:', names.join(', '));
+          console.log('[BioQuest] Mapped parts:', Object.keys(sfNodeMap).join(', '));
+        });
+
+        // Apply nice dark background via scene settings
+        api.setBackground({ color: [0.02, 0.05, 0.10] }, function() {});
+        captureSfHome(api);
+      });
+    },
+    error: function() {
+      console.warn('[BioQuest] Sketchfab load error — falling back to procedural heart');
+      sfWrap.style.display = 'none';
+      threeCanvas.style.visibility = 'visible';
+      callout.innerHTML = '🔴 Identify the highlighted part';
+      buildHeart();
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// BRAIN — SKETCHFAB EMBED
+// ═══════════════════════════════════════
+function buildBrainSketchfab() {
+  const sfWrap = document.getElementById('sfWrap');
+  const threeCanvas = document.getElementById('threeCanvas');
+  sfWrap.style.display = 'block';
+  threeCanvas.style.visibility = 'hidden';
+
+  document.getElementById('targetCallout').innerHTML = '🧠 Rotate the model &amp; identify the structure';
+  document.getElementById('dragHint').textContent = '⟳ Drag to rotate · Scroll to zoom';
+
+  // Brain anatomy approximate 3D positions for camera targeting
+  const SF_PARTS = {
+    cerebralCortex:    { pos:[ 0.00, 0.40, 0.30], cam:{ eye:[ 0.0, 1.0, 2.5], tgt:[ 0.00, 0.40, 0.0] } },
+    frontalLobe:       { pos:[ 0.00, 0.30, 0.55], cam:{ eye:[ 0.0, 0.4, 2.8], tgt:[ 0.00, 0.30, 0.4] } },
+    parietalLobe:      { pos:[ 0.00, 0.55, 0.10], cam:{ eye:[ 0.0, 2.0, 1.2], tgt:[ 0.00, 0.55, 0.0] } },
+    temporalLobe:      { pos:[ 0.52, 0.10, 0.20], cam:{ eye:[ 2.2, 0.2, 0.8], tgt:[ 0.52, 0.10, 0.0] } },
+    occipitalLobe:     { pos:[ 0.00, 0.20,-0.55], cam:{ eye:[ 0.0, 0.5,-2.6], tgt:[ 0.00, 0.20,-0.4] } },
+    cerebellum:        { pos:[ 0.00,-0.30,-0.38], cam:{ eye:[ 0.0,-0.8,-2.2], tgt:[ 0.00,-0.30,-0.3] } },
+    brainstem:         { pos:[ 0.00,-0.48,-0.10], cam:{ eye:[ 0.6,-1.4, 0.6], tgt:[ 0.00,-0.48, 0.0] } },
+    medullaOblongata:  { pos:[ 0.00,-0.65,-0.08], cam:{ eye:[ 0.5,-1.8, 0.4], tgt:[ 0.00,-0.65, 0.0] } },
+    corpusCallosum:    { pos:[ 0.00, 0.22, 0.08], cam:{ eye:[ 2.2, 0.5, 0.0], tgt:[ 0.00, 0.22, 0.0] } },
+    hippocampus:       { pos:[ 0.38,-0.10,-0.10], cam:{ eye:[ 2.0,-0.3, 0.2], tgt:[ 0.38,-0.10, 0.0] } },
+    amygdala:          { pos:[ 0.40, 0.00, 0.22], cam:{ eye:[ 2.0, 0.0, 1.0], tgt:[ 0.40, 0.00, 0.0] } },
+    thalamus:          { pos:[ 0.00, 0.08, 0.00], cam:{ eye:[ 2.0, 0.2, 0.0], tgt:[ 0.00, 0.08, 0.0] } },
+    hypothalamus:      { pos:[ 0.00,-0.08, 0.10], cam:{ eye:[ 0.5,-0.3, 2.0], tgt:[ 0.00,-0.08, 0.0] } },
+    wernickeArea:      { pos:[ 0.50, 0.12,-0.05], cam:{ eye:[ 2.2, 0.3,-0.2], tgt:[ 0.50, 0.12, 0.0] } },
+    brocaArea:         { pos:[ 0.48, 0.20, 0.30], cam:{ eye:[ 2.2, 0.5, 0.8], tgt:[ 0.48, 0.20, 0.0] } }
+  };
+
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  Object.entries(SF_PARTS).forEach(([key, data]) => {
+    const geo = new THREE.SphereGeometry(0.04, 6, 6);
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...data.pos);
+    mesh.userData.partKey = key;
+    mesh.userData.baseColor = 0xb388ff;
+    mesh.userData.sfCam = data.cam;
+    organGroup.add(mesh);
+    partMeshes[key] = mesh;
+  });
+
+  if (typeof Sketchfab === 'undefined') {
+    sfWrap.style.display = 'none';
+    threeCanvas.style.visibility = 'visible';
+    document.getElementById('targetCallout').innerHTML = '🔴 Identify the highlighted part';
+    buildBrain();
+    return;
+  }
+
+  const iframe = document.getElementById('sfIframe');
+  const client = new Sketchfab(iframe);
+  sfApi = null;
+  sfNodeMap = {};
+  sfHomeCam = null;
+  sfStructRoots = {};
+
+  const KEYWORDS = {
+    cerebralCortex:   [/cerebral.*cort/i, /\bcortex\b/i],
+    frontalLobe:      [/frontal.*lob/i, /\bfrontal\b/i],
+    parietalLobe:     [/parietal/i],
+    temporalLobe:     [/temporal.*lob/i, /\btemporal\b/i],
+    occipitalLobe:    [/occipital/i],
+    cerebellum:       [/cerebellum/i],
+    brainstem:        [/brainstem/i, /brain.*stem/i],
+    medullaOblongata: [/medulla/i],
+    corpusCallosum:   [/corpus.*callos/i, /\bcallosum\b/i],
+    hippocampus:      [/hippocampus/i],
+    amygdala:         [/amygdala/i],
+    thalamus:         [/\bthalamus\b/i],
+    hypothalamus:     [/hypothalamus/i],
+    wernickeArea:     [/wernicke/i],
+    brocaArea:        [/broca/i]
+  };
+
+  client.init('f5177aa5722a46e286114b155a4a3490', {
+    autospin: 0.10,
+    ui_stop: 0,
+    ui_infos: 0,
+    ui_watermark: 0,
+    ui_controls: 1,
+    ui_fullscreen: 1,
+    camera: 0,
+    success: function(api) {
+      sfApi = api;
+      api.start();
+      api.addEventListener('viewerready', function() {
+        api.getNodeMap(function(err, nodes) {
+          if (err) return;
+          const names = [];
+          Object.entries(nodes).forEach(([nodeId, node]) => {
+            if (!node.name) return;
+            names.push(node.name);
+            const nl = node.name.toLowerCase();
+            for (const [partKey, patterns] of Object.entries(KEYWORDS)) {
+              if (patterns.some(rx => rx.test(nl))) {
+                if (!sfNodeMap[partKey]) sfNodeMap[partKey] = nodeId;
+              }
+            }
+          });
+          console.log('[BioQuest] Brain nodes:', names.join(', '));
+          console.log('[BioQuest] Brain mapped:', Object.keys(sfNodeMap).join(', '));
+        });
+        api.setBackground({ color: [0.02, 0.03, 0.08] }, function() {});
+        captureSfHome(api);
+      });
+    },
+    error: function() {
+      sfWrap.style.display = 'none';
+      threeCanvas.style.visibility = 'visible';
+      document.getElementById('targetCallout').innerHTML = '🔴 Identify the highlighted part';
+      buildBrain();
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// BRAIN
+// ═══════════════════════════════════════
+function buildBrain() {
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  const mkMat = (color, rough=0.65, metal=0.0) => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(color), emissive: new THREE.Color(color),
+    emissiveIntensity: 0.04, roughness: rough, metalness: metal,
+    clearcoat: 0.12, clearcoatRoughness: 0.50
+  });
+  const mkMarker = (key, p, sz=0.18) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0xffffff), emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0, transparent: true, opacity: 0, roughness: 0.5
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(sz, 12, 10), mat);
+    mesh.position.set(...p);
+    mesh.userData.partKey = key; mesh.userData.isMarker = true; mesh.userData.baseColor = 0xffffff;
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh;
+  };
+
+  // CEREBRUM — two large hemispheres, vertex-deformed for gyri/sulci ridges
+  function makeHemiGeo(flip) {
+    const geo = new THREE.SphereGeometry(1.0, 80, 60);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (x * flip < 0.05) x = Math.sign(x) * 0.05;
+      x *= 0.92; y *= 0.78; z *= 1.05;
+      if (z > 0.55 && y > -0.1) z = 0.55 + (z-0.55)*0.6;
+      if (z < -0.55) z = -0.55 + (z+0.55)*0.65;
+      const r = Math.sqrt(x*x+y*y+z*z);
+      if (r > 0.01) {
+        const ridge = Math.sin(x*8.5+z*6.2)*Math.cos(y*7.1+z*5.3)*0.028 + Math.sin(z*9.2+y*4.8)*0.018;
+        x += (x/r)*ridge; y += (y/r)*ridge; z += (z/r)*ridge;
+      }
+      pos.setXYZ(i, x * flip, y, z);
+    }
+    pos.needsUpdate = true; geo.computeVertexNormals(); return geo;
+  }
+
+  const lhMesh = new THREE.Mesh(makeHemiGeo(1), mkMat(0xd4607a, 0.70));
+  lhMesh.position.set(0.48, 0.08, 0); lhMesh.castShadow = true;
+  lhMesh.userData.partKey = 'cerebralCortex'; lhMesh.userData.baseColor = 0xd4607a;
+  organGroup.add(lhMesh); partMeshes['cerebralCortex'] = lhMesh;
+
+  const rhMesh = new THREE.Mesh(makeHemiGeo(-1), mkMat(0xcc5870, 0.70));
+  rhMesh.position.set(-0.48, 0.08, 0); rhMesh.castShadow = true;
+  rhMesh.userData.partKey = 'cerebralCortex'; rhMesh.userData.baseColor = 0xcc5870;
+  organGroup.add(rhMesh);
+
+  // Longitudinal fissure
+  const fissureMat = new THREE.MeshPhysicalMaterial({ color: 0x1a0408, roughness: 0.9 });
+  const fissure = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 1.8), fissureMat);
+  fissure.position.set(0, 0.15, -0.05); organGroup.add(fissure);
+
+  // CEREBELLUM
+  function makeCerebellumGeo() {
+    const geo = new THREE.SphereGeometry(0.55, 48, 36);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      x *= 1.30; y *= 0.68; z *= 0.90;
+      const r = Math.sqrt(x*x+y*y+z*z);
+      if (r > 0.01) {
+        const folia = Math.sin(y*18)*0.022 + Math.sin(y*11+x*3)*0.015;
+        x += (x/r)*folia; y += (y/r)*folia; z += (z/r)*folia;
+      }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true; geo.computeVertexNormals(); return geo;
+  }
+  const cbMesh = new THREE.Mesh(makeCerebellumGeo(), mkMat(0xc05068, 0.72));
+  cbMesh.position.set(0, -0.70, -0.65); cbMesh.castShadow = true;
+  cbMesh.userData.partKey = 'cerebellum'; cbMesh.userData.baseColor = 0xc05068;
+  organGroup.add(cbMesh); partMeshes['cerebellum'] = cbMesh;
+
+  // BRAINSTEM — midbrain
+  const midGeo = new THREE.CylinderGeometry(0.17, 0.20, 0.32, 16);
+  const midMesh = new THREE.Mesh(midGeo, mkMat(0xb84060, 0.68));
+  midMesh.position.set(0, -0.62, -0.10); midMesh.castShadow = true;
+  midMesh.userData.partKey = 'brainstem'; midMesh.userData.baseColor = 0xb84060;
+  organGroup.add(midMesh); partMeshes['brainstem'] = midMesh;
+
+  // Pons
+  function makePonsGeo() {
+    const geo = new THREE.SphereGeometry(0.22, 24, 18);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 1.25; y *= 0.55; z *= 1.10;
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const ponsMesh = new THREE.Mesh(makePonsGeo(), mkMat(0xb03858, 0.68));
+  ponsMesh.position.set(0, -0.88, 0.02); ponsMesh.castShadow = true;
+  ponsMesh.userData.partKey = 'brainstem'; organGroup.add(ponsMesh);
+
+  // Medulla oblongata
+  const medGeo = new THREE.CylinderGeometry(0.14, 0.11, 0.36, 14);
+  const medMesh = new THREE.Mesh(medGeo, mkMat(0xa83050, 0.70));
+  medMesh.position.set(0, -1.10, 0.12); medMesh.castShadow = true;
+  medMesh.userData.partKey = 'medullaOblongata'; medMesh.userData.baseColor = 0xa83050;
+  organGroup.add(medMesh); partMeshes['medullaOblongata'] = medMesh;
+
+  // Spinal cord stub
+  const scMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.38, 10), mkMat(0x9a2848, 0.72));
+  scMesh.position.set(0, -1.42, 0.16); organGroup.add(scMesh);
+
+  // Internal structure markers
+  mkMarker('corpusCallosum', [0, 0.12, -0.10], 0.14);
+  mkMarker('thalamus',       [0, -0.18, -0.15], 0.13);
+  mkMarker('hypothalamus',   [0, -0.32,  0.05], 0.10);
+  mkMarker('hippocampus',    [ 0.36, -0.22, -0.28], 0.10);
+  mkMarker('hippocampus',    [-0.36, -0.22, -0.28], 0.10);
+  mkMarker('amygdala',       [ 0.40, -0.24, 0.10], 0.09);
+  mkMarker('amygdala',       [-0.40, -0.24, 0.10], 0.09);
+  mkMarker('frontalLobe',    [0,  0.34,  0.70], 0.16);
+  mkMarker('temporalLobe',   [ 0.84, -0.12, 0.10], 0.14);
+  mkMarker('temporalLobe',   [-0.84, -0.12, 0.10], 0.14);
+  mkMarker('parietalLobe',   [0,  0.55, -0.30], 0.14);
+  mkMarker('occipitalLobe',  [0,  0.10, -0.95], 0.14);
+
+  // CEREBRAL ARTERIES — Circle of Willis simplified
+  const mkTubeB = (key, pts, rad, color) => {
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(color), emissive: new THREE.Color(color),
+      emissiveIntensity: 0.07, roughness: 0.35, metalness: 0.05,
+      clearcoat: 0.20, clearcoatRoughness: 0.30
+    });
+    const mesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 22, rad, 12, false), mat);
+    mesh.castShadow = true;
+    mesh.userData.partKey = key; mesh.userData.baseColor = new THREE.Color(color).getHex();
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh;
+  };
+  mkTubeB('cerebralArtery', [[0,-1.30,0.14],[0,-1.02,0.06],[0,-0.78,-0.04],[0,-0.60,-0.12]], 0.040, 0xdd3344);
+  mkTubeB('cerebralArtery', [[0,-0.60,-0.12],[-0.36,-0.42,-0.04],[-0.68,-0.24,0.12]], 0.030, 0xcc3040);
+  mkTubeB('cerebralArtery', [[0,-0.60,-0.12],[0.36,-0.42,-0.04],[0.68,-0.24,0.12]],  0.030, 0xcc3040);
+  mkTubeB('cerebralArtery', [[-0.20,-0.48,0.40],[0,-0.44,0.46],[0.20,-0.48,0.40]],   0.024, 0xbb2838);
+
+  organGroup.rotation.x = 0.12;
+  organGroup.rotation.z = -0.06;
+}
+
+// ═══════════════════════════════════════
+// LIVER — SKETCHFAB EMBED
+// ═══════════════════════════════════════
+function buildLiverSketchfab() {
+  const sfWrap = document.getElementById('sfWrap');
+  const threeCanvas = document.getElementById('threeCanvas');
+  sfWrap.style.display = 'block';
+  threeCanvas.style.visibility = 'hidden';
+
+  document.getElementById('targetCallout').innerHTML = '🟤 Rotate the model &amp; identify the structure';
+  document.getElementById('dragHint').textContent = '⟳ Drag to rotate · Scroll to zoom';
+
+  // Liver anatomy approximate 3D positions for camera targeting
+  const SF_PARTS = {
+    rightLobe:          { pos:[ 0.38, 0.08, 0.22], cam:{ eye:[ 1.0, 0.2, 2.2], tgt:[ 0.38, 0.08, 0] } },
+    leftLobe:           { pos:[-0.42, 0.06, 0.18], cam:{ eye:[-1.1, 0.2, 2.0], tgt:[-0.42, 0.06, 0] } },
+    gallbladder:        { pos:[ 0.22,-0.52, 0.28], cam:{ eye:[ 0.6,-1.3, 1.8], tgt:[ 0.22,-0.52, 0.2] } },
+    portalVein:         { pos:[ 0.00,-0.42,-0.05], cam:{ eye:[ 0.0,-1.1,-1.6], tgt:[ 0.00,-0.42, 0] } },
+    hepaticArtery:      { pos:[-0.08,-0.40, 0.05], cam:{ eye:[-0.2,-1.1,-1.5], tgt:[-0.08,-0.40, 0] } },
+    hepaticVein:        { pos:[ 0.04, 0.48,-0.08], cam:{ eye:[ 0.1, 1.3,-1.8], tgt:[ 0.04, 0.48,-0.1] } },
+    bileduct:           { pos:[ 0.12,-0.44,-0.06], cam:{ eye:[ 0.3,-1.2,-1.6], tgt:[ 0.12,-0.44,-0.1] } },
+    hepaticLobules:     { pos:[ 0.10, 0.02, 0.38], cam:{ eye:[ 0.3, 0.0, 2.5], tgt:[ 0.10, 0.02, 0.3] } },
+    falciformLigament:  { pos:[-0.02, 0.42, 0.22], cam:{ eye:[-0.1, 1.1, 2.0], tgt:[-0.02, 0.42, 0.2] } }
+  };
+
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  Object.entries(SF_PARTS).forEach(([key, data]) => {
+    const geo = new THREE.SphereGeometry(0.04, 6, 6);
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...data.pos);
+    mesh.userData.partKey = key;
+    mesh.userData.baseColor = 0xff3b5c;
+    mesh.userData.sfCam = data.cam;
+    organGroup.add(mesh);
+    partMeshes[key] = mesh;
+  });
+
+  if (typeof Sketchfab === 'undefined') {
+    sfWrap.style.display = 'none';
+    threeCanvas.style.visibility = 'visible';
+    document.getElementById('targetCallout').innerHTML = '🔴 Identify the highlighted part';
+    buildLiver();
+    return;
+  }
+
+  const iframe = document.getElementById('sfIframe');
+  const client = new Sketchfab(iframe);
+  sfApi = null;
+  sfNodeMap = {};
+  sfHomeCam = null;
+  sfStructRoots = {};
+
+  const KEYWORDS = {
+    rightLobe:         [/right[\s_-]?lob/i],
+    leftLobe:          [/left[\s_-]?lob/i],
+    gallbladder:       [/gall[\s_-]?blad/i, /cholecyst/i],
+    portalVein:        [/portal[\s_-]?vein/i, /portal[\s_-]?v\b/i],
+    hepaticArtery:     [/hepatic[\s_-]?art/i],
+    hepaticVein:       [/hepatic[\s_-]?vein/i],
+    bileduct:          [/bile[\s_-]?duct/i, /common[\s_-]?bile/i, /choledoch/i],
+    hepaticLobules:    [/lobul/i],
+    falciformLigament: [/falciform/i, /falc/i]
+  };
+
+  client.init('bf6273bdf0664f8b809a27fcac8693cb', {
+    autospin: 0.10,
+    ui_stop: 0,
+    ui_infos: 0,
+    ui_watermark: 0,
+    ui_controls: 1,
+    ui_fullscreen: 1,
+    camera: 0,
+    success: function(api) {
+      sfApi = api;
+      api.start();
+      api.addEventListener('viewerready', function() {
+        api.getNodeMap(function(err, nodes) {
+          if (err) return;
+          const names = [];
+          Object.entries(nodes).forEach(([nodeId, node]) => {
+            if (!node.name) return;
+            names.push(node.name);
+            const nl = node.name.toLowerCase();
+            for (const [partKey, patterns] of Object.entries(KEYWORDS)) {
+              if (patterns.some(rx => rx.test(nl))) {
+                if (!sfNodeMap[partKey]) sfNodeMap[partKey] = nodeId;
+              }
+            }
+          });
+          console.log('[BioQuest] Liver nodes:', names.join(', '));
+          console.log('[BioQuest] Liver mapped:', Object.keys(sfNodeMap).join(', '));
+        });
+        api.setBackground({ color: [0.02, 0.05, 0.10] }, function() {});
+        captureSfHome(api);
+      });
+    },
+    error: function() {
+      sfWrap.style.display = 'none';
+      threeCanvas.style.visibility = 'visible';
+      document.getElementById('targetCallout').innerHTML = '🔴 Identify the highlighted part';
+      buildLiver();
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// LIVER
+// ═══════════════════════════════════════
+function buildLiver() {
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  const mkMat = (color, rough=0.88, metal=0.0) => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(color), emissive: new THREE.Color(0x060101),
+    emissiveIntensity: 0.12, roughness: rough, metalness: metal,
+    clearcoat: 0.0
+  });
+  const mkMarker = (key, p, sz=0.16) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0xffffff), emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0, transparent: true, opacity: 0, roughness: 0.5
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(sz, 12, 10), mat);
+    mesh.position.set(...p);
+    mesh.userData.partKey = key; mesh.userData.isMarker = true; mesh.userData.baseColor = 0xffffff;
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh;
+  };
+  const mkTubeL = (key, pts, rad, color) => {
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(color), emissive: new THREE.Color(color),
+      emissiveIntensity: 0.07, roughness: 0.28, metalness: 0.04,
+      clearcoat: 0.22, clearcoatRoughness: 0.26
+    });
+    const mesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))), 26, rad, 14, false), mat);
+    mesh.castShadow=true; mesh.userData.partKey=key; mesh.userData.baseColor=new THREE.Color(color).getHex();
+    organGroup.add(mesh); if(!partMeshes[key]) partMeshes[key]=mesh;
+  };
+
+  // ── RIGHT LOBE — dominant, wide dome (patient's right = scene left) ──
+  function makeRightLobeGeo() {
+    const geo = new THREE.SphereGeometry(1.0, 72, 54);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 1.30; y *= 0.68; z *= 0.88;
+      // Flat superior surface (diaphragmatic)
+      if (y > 0.38) y = 0.38 + (y-0.38)*0.22;
+      // Concave inferior (visceral surface)
+      if (y < -0.28 && Math.abs(x)<0.90) y -= 0.10*(1-Math.abs(x)/0.90)*(1-Math.abs(z)/0.88);
+      // Taper toward right margin
+      if (x > 0.85) { const t=(x-0.85)/0.45; y*=(1-t*0.28); z*=(1-t*0.22); }
+      // Slight surface texture (simulated capillary ridges)
+      const r=Math.sqrt(x*x+y*y+z*z);
+      if(r>0.01){ const bump=Math.sin(x*5.2+z*4.8)*Math.cos(y*6.1+x*3.4)*0.014; x+=(x/r)*bump; z+=(z/r)*bump; }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const rlMesh = new THREE.Mesh(makeRightLobeGeo(), mkMat(0x6e0a0a));
+  rlMesh.position.set(-0.22, 0.04, 0); rlMesh.castShadow=true; rlMesh.receiveShadow=true;
+  rlMesh.userData.partKey='rightLobe'; rlMesh.userData.baseColor=0x6e0a0a;
+  organGroup.add(rlMesh); partMeshes['rightLobe']=rlMesh;
+
+  // ── LEFT LOBE — smaller, wedge-shaped, extends to patient's left ──
+  function makeLeftLobeGeo() {
+    const geo = new THREE.SphereGeometry(0.62, 52, 38);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 1.40; y *= 0.58; z *= 0.78;
+      if (y > 0.30) y = 0.30+(y-0.30)*0.20;
+      // Taper to left tip
+      if (x > 0.60) { const t=(x-0.60)/0.80; y*=(1-t*0.58); z*=(1-t*0.50); }
+      const r=Math.sqrt(x*x+y*y+z*z);
+      if(r>0.01){ const bump=Math.sin(x*5.8+z*4.4)*Math.cos(y*5.6+x*3.0)*0.012; x+=(x/r)*bump; z+=(z/r)*bump; }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const llMesh = new THREE.Mesh(makeLeftLobeGeo(), mkMat(0x600808));
+  llMesh.position.set(0.72, 0.06, 0.04); llMesh.castShadow=true;
+  llMesh.userData.partKey='leftLobe'; llMesh.userData.baseColor=0x600808;
+  organGroup.add(llMesh); partMeshes['leftLobe']=llMesh;
+
+  // ── GALLBLADDER — pear-shaped, bright green, inferior surface ──
+  function makeGallbladderGeo() {
+    const geo = new THREE.SphereGeometry(0.24, 26, 20);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 0.68; y *= 1.36;
+      if (y > 0.20) { const t=(y-0.20)/1.16; x*=(1-t*0.55); z*=(1-t*0.55); }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const gbMesh = new THREE.Mesh(makeGallbladderGeo(), new THREE.MeshPhysicalMaterial({
+    color: 0x2aaa10, emissive: new THREE.Color(0x186008), emissiveIntensity: 0.06,
+    roughness: 0.40, metalness: 0.0, clearcoat: 0.35, clearcoatRoughness: 0.22
+  }));
+  gbMesh.position.set(-0.14, -0.68, 0.38); gbMesh.castShadow=true;
+  gbMesh.userData.partKey='gallbladder'; gbMesh.userData.baseColor=0x2aaa10;
+  organGroup.add(gbMesh); partMeshes['gallbladder']=gbMesh;
+
+  // ── FALCIFORM LIGAMENT — tan/beige band on superior surface ──
+  const falcMesh = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.74, 0.50),
+    new THREE.MeshPhysicalMaterial({ color:0xe8c878, emissive:new THREE.Color(0xc8a040),
+      emissiveIntensity:0.04, roughness:0.78, metalness:0.0, transparent:true, opacity:0.85 }));
+  falcMesh.position.set(0.08, 0.08, 0.42); organGroup.add(falcMesh);
+
+  // ── PORTAL VEIN — purple-violet, enters from inferior ──
+  // Main portal vein trunk
+  mkTubeL('portalVein', [
+    [-0.08,-0.62,0.22],[-0.06,-0.44,0.16],[-0.04,-0.26,0.10],[-0.02,-0.10,0.04]
+  ], 0.094, 0x8a2aaa);
+  // Left branch into right lobe
+  mkTubeL('portalVein', [[-0.02,-0.10,0.04],[-0.30,-0.08,0.06],[-0.62,-0.04,0.08]], 0.064, 0x8a2aaa);
+  // Right branch into left lobe
+  mkTubeL('portalVein', [[-0.02,-0.10,0.04],[0.28,-0.08,0.06],[0.58,-0.02,0.08]], 0.056, 0x8a2aaa);
+
+  // ── HEPATIC ARTERY — bright red ──
+  mkTubeL('hepaticArtery', [
+    [-0.06,-0.60,0.28],[-0.05,-0.40,0.18],[-0.02,-0.20,0.10],[0.0,-0.04,0.06]
+  ], 0.048, 0xcc1a14);
+
+  // ── HEPATIC VEINS — blue, drain superiorly to IVC ──
+  mkTubeL('hepaticVein', [[-0.34,0.34,-0.08],[-0.18,0.50,-0.04],[0.0,0.62,0.0]], 0.052, 0x1a30b0);
+  mkTubeL('hepaticVein', [[ 0.24,0.36,-0.08],[ 0.12,0.50,-0.04],[0.0,0.62,0.0]], 0.048, 0x1a30b0);
+
+  // ── COMMON BILE DUCT — dark green, descends to duodenum ──
+  mkTubeL('bileduct', [
+    [-0.14,-0.64,0.32],[-0.12,-0.80,0.28],[-0.10,-0.98,0.22]
+  ], 0.036, 0x1a8010);
+
+  // ── SPLEEN — dark green oval, upper left (patient's left) ──
+  function makeSpleenGeo() {
+    const geo = new THREE.SphereGeometry(0.38, 36, 28);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 0.72; y *= 0.62; z *= 1.20;
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const spleenMesh = new THREE.Mesh(makeSpleenGeo(), new THREE.MeshPhysicalMaterial({
+    color: 0x1a7818, emissive: new THREE.Color(0x0e5010), emissiveIntensity: 0.05,
+    roughness: 0.55, metalness: 0.0, clearcoat: 0.22, clearcoatRoughness: 0.38
+  }));
+  spleenMesh.position.set(1.22, 0.14, -0.06);
+  spleenMesh.rotation.z = 0.25;
+  spleenMesh.castShadow=true; organGroup.add(spleenMesh);
+
+  // ── PANCREAS — yellowish, behind liver inferior ──
+  function makePancreasGeo() {
+    const geo = new THREE.SphereGeometry(0.28, 28, 20);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 2.20; y *= 0.48; z *= 0.68;
+      if (x > 0.45) { const t=(x-0.45)/1.15; y*=(1-t*0.55); z*=(1-t*0.45); }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const pancMesh = new THREE.Mesh(makePancreasGeo(), new THREE.MeshPhysicalMaterial({
+    color: 0xe8b840, emissive: new THREE.Color(0xc89020), emissiveIntensity: 0.05,
+    roughness: 0.65, metalness: 0.0, clearcoat: 0.12, clearcoatRoughness: 0.50
+  }));
+  pancMesh.position.set(0.10, -0.82, -0.55); pancMesh.castShadow=true;
+  organGroup.add(pancMesh);
+
+  // ── INTERNAL MARKERS ──
+  mkMarker('hepaticLobules', [-0.12,-0.02,0.06], 0.13);
+  mkMarker('centralVein',    [-0.10, 0.04,0.04], 0.09);
+  mkMarker('sinusoids',      [-0.04,-0.05,0.07], 0.09);
+  mkMarker('kupfferCells',   [-0.06, 0.02,0.05], 0.08);
+
+  organGroup.rotation.z = 0.06;
+  organGroup.rotation.x = -0.12;
+  organGroup.scale.setScalar(0.88);
+}
+
+// ═══════════════════════════════════════
+// LUNGS — SKETCHFAB EMBED
+// ═══════════════════════════════════════
+function buildLungsSketchfab() {
+  const sfWrap = document.getElementById('sfWrap');
+  const threeCanvas = document.getElementById('threeCanvas');
+  sfWrap.style.display = 'block';
+  threeCanvas.style.visibility = 'hidden';
+
+  const callout = document.getElementById('targetCallout');
+  callout.innerHTML = '🫁 Rotate the model &amp; identify the structure';
+  document.getElementById('dragHint').textContent = '⟳ Drag to rotate · Scroll to zoom';
+
+  const SF_PARTS = {
+    rightLung:        { pos:[ 0.70,  0.00,  0.00], cam:{ eye:[ 2.8,  0.5,  1.8], tgt:[ 0.70,  0.00,  0.00] } },
+    leftLung:         { pos:[-0.70,  0.00,  0.00], cam:{ eye:[-2.8,  0.5,  1.8], tgt:[-0.70,  0.00,  0.00] } },
+    trachea:          { pos:[ 0.00,  1.40,  0.00], cam:{ eye:[ 0.2,  3.2,  1.5], tgt:[ 0.00,  1.40,  0.00] } },
+    bronchi:          { pos:[ 0.00,  0.60,  0.00], cam:{ eye:[ 0.0,  1.6,  2.2], tgt:[ 0.00,  0.60,  0.00] } },
+    alveoli:          { pos:[ 0.55, -0.20,  0.70], cam:{ eye:[ 1.8,  0.0,  3.2], tgt:[ 0.55, -0.20,  0.70] } },
+    diaphragm:        { pos:[ 0.00, -1.30,  0.00], cam:{ eye:[ 0.0, -2.8,  2.0], tgt:[ 0.00, -1.30,  0.00] } },
+    pulmonaryVessels: { pos:[ 0.00,  0.20, -0.40], cam:{ eye:[ 0.0,  0.5, -3.0], tgt:[ 0.00,  0.20, -0.40] } },
+    pleuralCavity:    { pos:[ 1.00,  0.00,  0.30], cam:{ eye:[ 3.2,  0.5,  1.2], tgt:[ 1.00,  0.00,  0.30] } },
+    hilum:            { pos:[ 0.00,  0.10, -0.55], cam:{ eye:[ 0.0,  0.4, -3.2], tgt:[ 0.00,  0.10, -0.55] } }
+  };
+
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  Object.entries(SF_PARTS).forEach(([key, data]) => {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 6, 6),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    mesh.position.set(...data.pos);
+    mesh.userData.partKey = key;
+    mesh.userData.baseColor = 0xff3b5c;
+    mesh.userData.sfCam = data.cam;
+    organGroup.add(mesh);
+    partMeshes[key] = mesh;
+  });
+
+  if (typeof Sketchfab === 'undefined') {
+    sfWrap.style.display = 'none';
+    threeCanvas.style.visibility = 'visible';
+    callout.innerHTML = '🔴 Identify the highlighted part';
+    buildLungs();
+    return;
+  }
+
+  const KEYWORDS = {
+    rightLung:        [/right[\s_-]?lung/i, /lung[\s_-]?right/i],
+    leftLung:         [/left[\s_-]?lung/i,  /lung[\s_-]?left/i],
+    trachea:          [/trachea/i, /windpipe/i],
+    bronchi:          [/bronch/i],
+    alveoli:          [/alveol/i],
+    diaphragm:        [/diaphragm/i],
+    pulmonaryVessels: [/pulmon.*art/i, /pulmon.*vein/i, /pulmon.*vessel/i],
+    pleuralCavity:    [/pleura/i],
+    hilum:            [/hilum/i, /\broot\b/i]
+  };
+
+  const iframe = document.getElementById('sfIframe');
+  const client = new Sketchfab(iframe);
+  sfApi = null; sfNodeMap = {}; sfHomeCam = null; sfStructRoots = {};
+
+  client.init('ce09f4099a68467880f46e61eb9a3531', {
+    autospin: 0.10,
+    ui_stop: 0,
+    ui_infos: 0,
+    ui_watermark: 0,
+    ui_controls: 1,
+    ui_fullscreen: 1,
+    camera: 0,
+    success: function(api) {
+      sfApi = api;
+      api.start();
+      api.addEventListener('viewerready', function() {
+        api.getNodeMap(function(err, nodes) {
+          if (err) return;
+          const names = [];
+          Object.entries(nodes).forEach(([nodeId, node]) => {
+            if (!node.name) return;
+            names.push(node.name);
+            const nl = node.name.toLowerCase();
+            for (const [partKey, patterns] of Object.entries(KEYWORDS)) {
+              if (patterns.some(rx => rx.test(nl))) {
+                if (!sfNodeMap[partKey]) sfNodeMap[partKey] = nodeId;
+              }
+            }
+          });
+          console.log('[BioQuest] Lungs nodes:', names.join(', '));
+          console.log('[BioQuest] Lungs mapped:', Object.keys(sfNodeMap).join(', '));
+        });
+        api.setBackground({ color: [0.02, 0.04, 0.10] }, function() {});
+        captureSfHome(api);
+      });
+    },
+    error: function() {
+      console.warn('[BioQuest] Sketchfab lungs error — falling back to procedural');
+      sfWrap.style.display = 'none';
+      threeCanvas.style.visibility = 'visible';
+      callout.innerHTML = '🔴 Identify the highlighted part';
+      buildLungs();
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// LUNGS — PROCEDURAL (fallback)
+// ═══════════════════════════════════════
+function buildLungs() {
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  const mkMat = (color, rough=0.62, metal=0.0) => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(color), emissive: new THREE.Color(color),
+    emissiveIntensity: 0.04, roughness: rough, metalness: metal,
+    clearcoat: 0.18, clearcoatRoughness: 0.40
+  });
+  const mkMarker = (key, p, sz=0.15) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0xffffff), emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0, transparent: true, opacity: 0, roughness: 0.5
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(sz, 12, 10), mat);
+    mesh.position.set(...p);
+    mesh.userData.partKey = key; mesh.userData.isMarker = true; mesh.userData.baseColor = 0xffffff;
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh;
+  };
+
+  // LEFT LUNG — 2 lobes, cardiac notch
+  function makeLeftLungGeo() {
+    const geo = new THREE.SphereGeometry(1.0, 64, 48);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 0.78; y *= 1.28; z *= 0.82;
+      if (y > 0.72) { const t=(y-0.72)/0.56; x*=(1-t*0.55); z*=(1-t*0.50); }
+      if (y < -0.60) y = -0.60+(y+0.60)*0.42;
+      if (x > 0.30 && y > -0.30 && y < 0.25) {
+        const d = Math.max(0, 1-Math.abs(y+0.02)/0.28) * Math.max(0,(x-0.30)/0.48);
+        x -= d*0.22; z -= d*0.06;
+      }
+      const r=Math.sqrt(x*x+y*y+z*z);
+      if(r>0.01){ const t=Math.sin(x*6+y*4)*Math.cos(z*7+x*3)*0.020; x+=(x/r)*t; y+=(y/r)*t; z+=(z/r)*t; }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const llMesh = new THREE.Mesh(makeLeftLungGeo(), mkMat(0xd4606a, 0.65));
+  llMesh.position.set(-0.74, 0, 0); llMesh.castShadow=true;
+  llMesh.userData.partKey='leftLung'; llMesh.userData.baseColor=0xd4606a;
+  organGroup.add(llMesh); partMeshes['leftLung']=llMesh;
+
+  // Oblique fissure — left lung
+  const lfGeo = new THREE.TorusGeometry(0.62, 0.028, 8, 32, Math.PI*0.90);
+  const lfMesh = new THREE.Mesh(lfGeo, new THREE.MeshPhysicalMaterial({color:0x6a1520, roughness:0.88, metalness:0.0}));
+  lfMesh.position.set(-0.74, -0.06, 0.02); lfMesh.rotation.y = Math.PI*0.55; lfMesh.rotation.z = -0.38;
+  organGroup.add(lfMesh);
+
+  // RIGHT LUNG — 3 lobes
+  function makeRightLungGeo() {
+    const geo = new THREE.SphereGeometry(1.0, 64, 48);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 0.88; y *= 1.22; z *= 0.84;
+      if (y > 0.68) { const t=(y-0.68)/0.54; x*=(1-t*0.52); z*=(1-t*0.48); }
+      if (y < -0.56) y=-0.56+(y+0.56)*0.38;
+      const r=Math.sqrt(x*x+y*y+z*z);
+      if(r>0.01){ const t=Math.sin(x*5.8+y*4.2)*Math.cos(z*7.2+x*2.8)*0.022; x+=(x/r)*t; y+=(y/r)*t; z+=(z/r)*t; }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const rlMesh = new THREE.Mesh(makeRightLungGeo(), mkMat(0xca5a62, 0.65));
+  rlMesh.position.set(0.82, 0, 0); rlMesh.castShadow=true;
+  rlMesh.userData.partKey='rightLung'; rlMesh.userData.baseColor=0xca5a62;
+  organGroup.add(rlMesh); partMeshes['rightLung']=rlMesh;
+
+  // Fissures — right lung
+  const rfGeo = new THREE.TorusGeometry(0.66, 0.026, 8, 32, Math.PI*0.85);
+  const rfMesh = new THREE.Mesh(rfGeo, new THREE.MeshPhysicalMaterial({color:0x5a1010, roughness:0.90, metalness:0.0}));
+  rfMesh.position.set(0.82, -0.10, 0.02); rfMesh.rotation.y = Math.PI*0.45; rfMesh.rotation.z = -0.35;
+  organGroup.add(rfMesh);
+
+  // AIRWAYS & VESSELS
+  const mkTubeR = (key, pts, rad, color) => {
+    const mat = new THREE.MeshPhysicalMaterial({
+      color:new THREE.Color(color), emissive:new THREE.Color(color),
+      emissiveIntensity:0.05, roughness:0.38, metalness:0.04,
+      clearcoat:0.22, clearcoatRoughness:0.32
+    });
+    const mesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))), 24, rad, 14, false), mat);
+    mesh.castShadow=true; mesh.userData.partKey=key; mesh.userData.baseColor=new THREE.Color(color).getHex();
+    organGroup.add(mesh); if(!partMeshes[key]) partMeshes[key]=mesh;
+  };
+  mkTubeR('trachea', [[0,1.60,0.08],[0,1.28,0.06],[0,0.96,0.04],[0,0.64,0.02]], 0.095, 0xc8c0a0);
+  for(let i=0;i<5;i++){
+    const y=1.50-i*0.18;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.018, 6, 16),
+      new THREE.MeshPhysicalMaterial({color:0xd4cca8, roughness:0.60, metalness:0.0}));
+    ring.position.set(0,y,0.04); ring.rotation.x=Math.PI/2; organGroup.add(ring);
+  }
+  mkTubeR('bronchi', [[0,0.64,0.02],[-0.26,0.42,0.0],[-0.60,0.24,-0.02]], 0.072, 0xbcb490);
+  mkTubeR('bronchi', [[0,0.64,0.02],[0.28,0.44,0.0],[0.66,0.26,-0.02]], 0.078, 0xbcb490);
+  mkTubeR('bronchi', [[-0.60,0.24,-0.02],[-0.74,-0.12,-0.02],[-0.76,-0.40,0.02]], 0.054, 0xb0a880);
+  mkTubeR('bronchi', [[0.66,0.26,-0.02],[0.80,-0.08,-0.02],[0.82,-0.32,0.02]], 0.058, 0xb0a880);
+  mkTubeR('bronchi', [[0.66,0.26,-0.02],[0.76,0.10,-0.02],[0.80,-0.06,0.04]], 0.046, 0xb0a880);
+  mkTubeR('pulmonaryVessels', [[0,0.52,0.06],[-0.30,0.36,0.08],[-0.64,0.18,0.08]], 0.048, 0x2244bb);
+  mkTubeR('pulmonaryVessels', [[0,0.52,0.06],[0.32,0.36,0.08],[0.68,0.18,0.08]], 0.052, 0x2244bb);
+  mkTubeR('pulmonaryVessels', [[-0.64,0.18,0.08],[-0.70,-0.20,0.08],[-0.72,-0.44,0.08]], 0.040, 0x1a3aaa);
+  mkTubeR('pulmonaryVessels', [[0.68,0.18,0.08],[0.72,-0.18,0.08],[0.74,-0.40,0.08]], 0.042, 0x1a3aaa);
+
+  mkMarker('alveoli',       [-0.74,-0.10, 0.20], 0.13);
+  mkMarker('alveoli',       [ 0.82,-0.06, 0.20], 0.13);
+  mkMarker('pleuralCavity', [ 0,    0.10, 0.50], 0.12);
+  mkMarker('diaphragm',     [ 0,   -0.80, 0.0 ], 0.16);
+  mkMarker('hilum',         [-0.14, 0.08,-0.14], 0.11);
+
+  organGroup.rotation.x = 0.05;
+  organGroup.scale.setScalar(0.82);
+}
+
+// ═══════════════════════════════════════
+// KIDNEY — SKETCHFAB EMBED
+// ═══════════════════════════════════════
+function buildKidneySketchfab() {
+  const sfWrap = document.getElementById('sfWrap');
+  const threeCanvas = document.getElementById('threeCanvas');
+  sfWrap.style.display = 'block';
+  threeCanvas.style.visibility = 'hidden';
+
+  const callout = document.getElementById('targetCallout');
+  callout.innerHTML = '🫘 Rotate the model &amp; identify the structure';
+  document.getElementById('dragHint').textContent = '⟳ Drag to rotate · Scroll to zoom';
+
+  // Positions are only used to place invisible quiz markers; the camera now
+  // frames each question via the model's own default (sfHomeCam) orbit.
+  const SF_PARTS = {
+    cortex:         { pos:[ 0.55,  0.35,  0.10] },
+    medulla:        { pos:[ 0.20,  0.10,  0.05] },
+    renalPelvis:    { pos:[-0.15,  0.05,  0.05] },
+    ureter:         { pos:[-0.10, -0.60,  0.05] },
+    renalArtery:    { pos:[-0.30,  0.10,  0.00] },
+    renalVein:      { pos:[-0.30,  0.20,  0.00] },
+    nephron:        { pos:[ 0.45,  0.00,  0.15] },
+    glomerulus:     { pos:[ 0.45,  0.10,  0.20] },
+    bowmansCapsule: { pos:[ 0.48,  0.05,  0.22] },
+    proximalTubule: { pos:[ 0.40, -0.05,  0.18] },
+    loopOfHenle:    { pos:[ 0.25, -0.15,  0.10] },
+    distalTubule:   { pos:[ 0.38,  0.15,  0.15] },
+    collectingDuct: { pos:[ 0.10, -0.10,  0.05] }
+  };
+
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  Object.entries(SF_PARTS).forEach(([key, data]) => {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.04, 6, 6),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    mesh.position.set(...data.pos);
+    mesh.userData.partKey = key;
+    mesh.userData.baseColor = 0xff3b5c;
+    organGroup.add(mesh);
+    partMeshes[key] = mesh;
+  });
+
+  if (typeof Sketchfab === 'undefined') {
+    sfWrap.style.display = 'none';
+    threeCanvas.style.visibility = 'visible';
+    callout.innerHTML = '🔴 Identify the highlighted part';
+    buildKidney();
+    return;
+  }
+
+  const KEYWORDS = {
+    cortex:         [/cortex/i],
+    medulla:        [/medulla/i, /pyramid/i],
+    renalPelvis:    [/pelvis/i],
+    ureter:         [/ureter/i],
+    renalArtery:    [/artery/i, /arter/i],
+    renalVein:      [/vein/i, /venous/i],
+    nephron:        [/nephron/i],
+    glomerulus:     [/glomerul/i],
+    bowmansCapsule: [/bowman/i, /capsule/i],
+    proximalTubule: [/proximal/i],
+    loopOfHenle:    [/henle/i, /loop/i],
+    distalTubule:   [/distal/i],
+    collectingDuct: [/collecting/i, /duct/i]
+  };
+
+  const iframe = document.getElementById('sfIframe');
+  const client = new Sketchfab(iframe);
+  sfApi = null; sfNodeMap = {}; sfHomeCam = null; sfStructRoots = {};
+
+  client.init('686992c2a7fb456eaa8997b0366f4062', {
+    autospin: 0.10,
+    ui_stop: 0,
+    ui_infos: 0,
+    ui_watermark: 0,
+    ui_controls: 1,
+    ui_fullscreen: 1,
+    camera: 0,
+    success: function(api) {
+      sfApi = api;
+      api.start();
+      api.addEventListener('viewerready', function() {
+        api.getNodeMap(function(err, nodes) {
+          if (err) return;
+          // This model separates each structure under its own MatrixTransform.
+          // Map part keys → the subtree-root instanceID so a hint can isolate it.
+          const STRUCT = {
+            cortex:      /cortex/i,
+            medulla:     /medulla|pyramid/i,
+            ureter:      /ureter/i,
+            renalArtery: /\bred\b/i,   // the red-coloured vessel node
+            renalVein:   /\bblue\b/i   // the blue-coloured vessel node
+          };
+          sfStructRoots = {};
+          const names = [];
+          Object.entries(nodes).forEach(([nodeId, node]) => {
+            if (!node.name) return;
+            names.push(node.name);
+            if (node.type !== 'MatrixTransform') return;
+            const iid = (node.instanceID != null) ? node.instanceID : nodeId;
+            for (const [partKey, rx] of Object.entries(STRUCT)) {
+              if (rx.test(node.name) && sfStructRoots[partKey] == null) sfStructRoots[partKey] = iid;
+            }
+          });
+          console.log('[BioQuest] Kidney nodes:', names.join(', '));
+          console.log('[BioQuest] Kidney isolatable:', Object.keys(sfStructRoots).join(', '));
+        });
+        api.setBackground({ color: [0.02, 0.05, 0.10] }, function() {});
+        captureSfHome(api);
+      });
+    },
+    error: function() {
+      console.warn('[BioQuest] Sketchfab kidney error — falling back to procedural');
+      sfWrap.style.display = 'none';
+      threeCanvas.style.visibility = 'visible';
+      callout.innerHTML = '🔴 Identify the highlighted part';
+      buildKidney();
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+// KIDNEY — PROCEDURAL (fallback)
+// ═══════════════════════════════════════
+function buildKidney() {
+  organGroup = new THREE.Group();
+  scene.add(organGroup);
+  partMeshes = {};
+
+  const mkMat = (color, rough=0.55, metal=0.0) => new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color(color), emissive: new THREE.Color(color),
+    emissiveIntensity: 0.05, roughness: rough, metalness: metal,
+    clearcoat: 0.22, clearcoatRoughness: 0.35
+  });
+  const mkMarker = (key, p, sz=0.14) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(0xffffff), emissive: new THREE.Color(0xffffff),
+      emissiveIntensity: 0, transparent: true, opacity: 0, roughness: 0.5
+    });
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(sz, 12, 10), mat);
+    mesh.position.set(...p);
+    mesh.userData.partKey = key; mesh.userData.isMarker = true; mesh.userData.baseColor = 0xffffff;
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh;
+  };
+  const mkTube = (key, pts, rad, color) => {
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(color), emissive: new THREE.Color(color),
+      emissiveIntensity: 0.06, roughness: 0.32, metalness: 0.04,
+      clearcoat: 0.22, clearcoatRoughness: 0.28
+    });
+    const mesh = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 26, rad, 14, false), mat);
+    mesh.castShadow = true;
+    mesh.userData.partKey = key; mesh.userData.baseColor = new THREE.Color(color).getHex();
+    organGroup.add(mesh); if (!partMeshes[key]) partMeshes[key] = mesh; return mesh;
+  };
+
+  // Helper to build one kidney (bean shape) — shown as a cross-section pair
+  function makeKidneyGeo(detail=72) {
+    const geo = new THREE.SphereGeometry(1.0, detail, Math.floor(detail*0.75));
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      // Elongate vertically, slightly flatten depth
+      y *= 1.32; z *= 0.72;
+      // Medial concavity (hilum side — left side here, where vessels enter)
+      if (x > 0.25) {
+        const d = (x - 0.25) / 0.75;
+        x = 0.25 + d * 0.60;
+        z *= (1 - d * 0.28);
+      }
+      // Lateral convex curvature
+      if (x < -0.35) { const t = (-x-0.35)/0.65; y *= (1-t*0.18); }
+      // Superior pole narrows slightly
+      if (y > 0.80) { const t=(y-0.80)/0.52; x*=(1-t*0.30); z*=(1-t*0.25); }
+      // Inferior pole
+      if (y < -0.80) { const t=(-y-0.80)/0.52; x*=(1-t*0.28); z*=(1-t*0.22); }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true; geo.computeVertexNormals(); return geo;
+  }
+
+  // ── LEFT KIDNEY (main featured one, slightly anterior) ──
+  const lkMesh = new THREE.Mesh(makeKidneyGeo(), mkMat(0x8b1e14, 0.58));
+  lkMesh.scale.setScalar(0.90);
+  lkMesh.position.set(-0.60, 0.06, 0.05);
+  lkMesh.castShadow = true; lkMesh.receiveShadow = true;
+  lkMesh.userData.partKey = 'cortex'; lkMesh.userData.baseColor = 0x8b1e14;
+  organGroup.add(lkMesh); partMeshes['cortex'] = lkMesh;
+
+  // ── RIGHT KIDNEY (slightly lower and posterior) ──
+  const rkGeo = makeKidneyGeo(60);
+  // Mirror in X
+  const rkPos = rkGeo.attributes.position;
+  for (let i = 0; i < rkPos.count; i++) rkPos.setX(i, -rkPos.getX(i));
+  rkGeo.computeVertexNormals();
+  const rkMesh = new THREE.Mesh(rkGeo, mkMat(0x7e1c12, 0.60));
+  rkMesh.scale.setScalar(0.86);
+  rkMesh.position.set(0.62, -0.10, -0.12);
+  rkMesh.castShadow = true;
+  rkMesh.userData.partKey = 'cortex'; rkMesh.userData.baseColor = 0x7e1c12;
+  organGroup.add(rkMesh);
+
+  // ── RENAL CORTEX LAYER — slightly lighter outer shell ──
+  // (simulated by a slightly larger, slightly different-coloured shell with low opacity)
+  const cortexShell = new THREE.Mesh(makeKidneyGeo(48), new THREE.MeshPhysicalMaterial({
+    color: 0xaa2820, emissive: 0xaa2820, emissiveIntensity: 0.03,
+    roughness: 0.65, metalness: 0.0, clearcoat: 0.10, clearcoatRoughness: 0.50,
+    transparent: true, opacity: 0.38
+  }));
+  cortexShell.scale.setScalar(0.94);
+  cortexShell.position.set(-0.60, 0.06, 0.05);
+  organGroup.add(cortexShell);
+
+  // ── RENAL MEDULLA — inner darker region, visible as inset ──
+  function makeMedullaGeo() {
+    const geo = new THREE.SphereGeometry(0.62, 48, 36);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      y *= 1.28; z *= 0.68;
+      if (x > 0.20) { const d=(x-0.20)/0.42; x=0.20+d*0.38; }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const medMesh = new THREE.Mesh(makeMedullaGeo(), mkMat(0x6a1210, 0.62));
+  medMesh.scale.setScalar(0.90);
+  medMesh.position.set(-0.60, 0.06, 0.06);
+  medMesh.castShadow = true;
+  medMesh.userData.partKey = 'medulla'; medMesh.userData.baseColor = 0x6a1210;
+  organGroup.add(medMesh); partMeshes['medulla'] = medMesh;
+
+  // ── RENAL PYRAMIDS — cone-shaped structures in medulla ──
+  const pyramidAngles = [0, Math.PI*0.45, Math.PI*0.90, Math.PI*1.35, Math.PI*1.80];
+  pyramidAngles.forEach((angle, idx) => {
+    const pGeo = new THREE.ConeGeometry(0.10, 0.28, 8);
+    const pyMat = mkMat(0x5a1008, 0.68);
+    const py = new THREE.Mesh(pGeo, pyMat);
+    const r = 0.34;
+    py.position.set(
+      -0.60 + Math.cos(angle)*r*0.62,
+      0.06 + Math.sin(angle)*r,
+      0.06 + 0.02*idx
+    );
+    py.rotation.z = -angle + Math.PI/2;
+    py.scale.setScalar(0.90);
+    py.castShadow = true;
+    organGroup.add(py);
+  });
+
+  // ── RENAL PELVIS — funnel collecting urine ──
+  function makePelvisGeo() {
+    const geo = new THREE.SphereGeometry(0.28, 24, 18);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 0.55; y *= 0.80; z *= 0.70;
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const pelvisMesh = new THREE.Mesh(makePelvisGeo(), mkMat(0xe8c040, 0.45));
+  pelvisMesh.position.set(-0.32, 0.06, 0.06);
+  pelvisMesh.castShadow = true;
+  pelvisMesh.userData.partKey = 'renalPelvis'; pelvisMesh.userData.baseColor = 0xe8c040;
+  organGroup.add(pelvisMesh); partMeshes['renalPelvis'] = pelvisMesh;
+
+  // ── CALYCES ──
+  [[0, 0.22, 0.06],[0, -0.16, 0.08],[0, 0.04, -0.10]].forEach(offset => {
+    const calyx = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), mkMat(0xdcb838, 0.48));
+    calyx.position.set(-0.38+offset[0], 0.06+offset[1], 0.06+offset[2]);
+    organGroup.add(calyx);
+  });
+
+  // ── URETER — exits renal pelvis, goes inferiorly ──
+  mkTube('ureter', [
+    [-0.30, 0.06, 0.04],[-0.26,-0.20, 0.04],[-0.24,-0.50, 0.06],
+    [-0.22,-0.88, 0.04],[-0.20,-1.26, 0.02]
+  ], 0.052, 0xe0b030);
+
+  // ── RENAL ARTERY — from aorta, enters hilum ──
+  mkTube('renalArtery', [
+    [ 0.34, 0.06, 0.0],[ 0.10, 0.06, 0.04],[-0.14, 0.06, 0.06],[-0.32, 0.06, 0.06]
+  ], 0.072, 0xcc2218);
+
+  // Segmental arteries branching in
+  [[ 0.06,0.22],[ 0.06,-0.10],[-0.04, 0.06]].forEach(([dy, dz]) => {
+    const seg = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.32,0.06,0.06), new THREE.Vector3(-0.44,0.06+dy,0.06+dz), new THREE.Vector3(-0.54,0.06+dy*1.5,0.06+dz*1.5)
+      ]), 12, 0.032, 10, false),
+      new THREE.MeshPhysicalMaterial({ color:0xbb1e10, emissive:0xbb1e10, emissiveIntensity:0.05, roughness:0.34, metalness:0.04, clearcoat:0.20, clearcoatRoughness:0.28 })
+    );
+    seg.castShadow = true; organGroup.add(seg);
+  });
+
+  // ── RENAL VEIN — exits hilum to IVC ──
+  mkTube('renalVein', [
+    [-0.32, 0.10, 0.04],[-0.14, 0.10, 0.04],[ 0.08, 0.10, 0.04],[ 0.34, 0.10, 0.02]
+  ], 0.065, 0x1e3ab0);
+
+  // ── ADRENAL GLAND — sits on superior pole ──
+  function makeAdrenalGeo() {
+    const geo = new THREE.SphereGeometry(0.18, 18, 14);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+      x *= 1.20; y *= 0.60; z *= 0.75;
+      if (y > 0.08) { const t=(y-0.08)/0.52; x*=(1-t*0.40); z*=(1-t*0.35); }
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate=true; geo.computeVertexNormals(); return geo;
+  }
+  const adrenal = new THREE.Mesh(makeAdrenalGeo(), new THREE.MeshPhysicalMaterial({
+    color: 0xf0c040, emissive: 0xd0a020, emissiveIntensity: 0.06,
+    roughness: 0.50, metalness: 0.0, clearcoat: 0.18, clearcoatRoughness: 0.40
+  }));
+  adrenal.position.set(-0.58, 1.10, 0.04); adrenal.castShadow = true;
+  organGroup.add(adrenal);
+
+  // ── PERIRENAL FAT CAPSULE — yellowish fat around kidney ──
+  const fatMat = new THREE.MeshPhysicalMaterial({
+    color: 0xddb828, emissive: 0xcc9818, emissiveIntensity: 0.04,
+    roughness: 0.72, metalness: 0.0, clearcoat: 0.05, transparent: true, opacity: 0.55
+  });
+  [[-0.60, 0.06, -0.06],[-0.60, -0.80, 0.05],[-0.62, 0.90, 0.04]].forEach(p => {
+    const fat = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), fatMat);
+    fat.position.set(...p); fat.scale.set(1.4, 0.6, 0.8); organGroup.add(fat);
+  });
+
+  // ── INVISIBLE MARKERS for internal nephron structures ──
+  mkMarker('nephron',         [-0.56, 0.28, 0.10], 0.14);
+  mkMarker('glomerulus',      [-0.60, 0.34, 0.14], 0.10);
+  mkMarker('bowmansCapsule',  [-0.60, 0.34, 0.12], 0.09);
+  mkMarker('proximalTubule',  [-0.54, 0.14, 0.12], 0.09);
+  mkMarker('loopOfHenle',     [-0.56,-0.10, 0.08], 0.09);
+  mkMarker('distalTubule',    [-0.54, 0.22, 0.10], 0.08);
+  mkMarker('collectingDuct',  [-0.48,-0.20, 0.06], 0.10);
+
+  organGroup.rotation.x =  0.08;
+  organGroup.rotation.z = -0.05;
+  organGroup.scale.setScalar(0.84);
+}
+
+function animateThree() {
+  animFrameId = requestAnimationFrame(animateThree);
+  if (!organGroup) { if (renderer && scene && camera) renderer.render(scene, camera); return; }
+  // Smooth rotation
+  rotX += (targetRotX - rotX) * 0.08;
+  rotY += (targetRotY - rotY) * 0.08;
+  organGroup.rotation.x = rotX + 0.1;
+  organGroup.rotation.y = rotY;
+  // Pulse
+  const t = Date.now() * 0.001;
+  const pulse = 1 + Math.sin(t * 1.3) * 0.012 + Math.sin(t * 2.6) * 0.006;
+  organGroup.scale.setScalar(pulse);
+  // Highlighted part glow animation
+  if (highlightedMesh && highlightMat) {
+    const glow = 0.28 + Math.abs(Math.sin(t * 2.5)) * 0.52;
+    highlightMat.emissiveIntensity = glow;
+    if (activeGlowSphere) {
+      activeGlowSphere.material.opacity = 0.10 + Math.abs(Math.sin(t * 2.5)) * 0.18;
+      activeGlowSphere.scale.setScalar(1 + Math.abs(Math.sin(t * 1.8)) * 0.08);
+    }
+  }
+  renderer.render(scene, camera);
+}
+
+// Capture a Sketchfab model's own default camera as the framing baseline for
+// every question. Read shortly after load, before autospin drifts noticeably.
+function captureSfHome(api) {
+  setTimeout(function() {
+    api.getCameraLookAt(function(err, cam) {
+      if (!err && cam && cam.position && cam.target) {
+        sfHomeCam = { eye: cam.position.slice(), tgt: cam.target.slice() };
+      }
+    });
+  }, 250);
+}
+
+// Show every separable structure again (undo a hint isolation).
+function sfShowAllParts() {
+  if (!sfApi) return;
+  Object.values(sfStructRoots).forEach(id => sfApi.show(id, function() {}));
+}
+
+// Isolate one structure (hide the others) as a visual hint. Returns true if it could.
+function sfIsolatePart(partKey) {
+  if (!sfApi || sfStructRoots[partKey] == null) return false;
+  Object.entries(sfStructRoots).forEach(([k, id]) => {
+    if (k === partKey) sfApi.show(id, function() {});
+    else sfApi.hide(id, function() {});
+  });
+  return true;
+}
+
+function highlightPart(key, color) {
+  if (!organGroup) return;
+
+  // Sketchfab mode — frame the model using its OWN default camera (correct per-model
+  // scale) with a gentle turntable orbit per question, instead of hardcoded coords.
+  if ((currentOrgan === 'heart' || currentOrgan === 'liver' || currentOrgan === 'brain' || currentOrgan === 'lungs' || currentOrgan === 'kidney') && sfApi) {
+    sfShowAllParts();   // reset any previous hint isolation for the new question
+    // Per-organ zoom so every model renders at ~the kidney's apparent size.
+    // >1 pushes the camera straight back (organ appears smaller). Kidney = reference.
+    const SF_ZOOM = { heart: 1.4, brain: 1.4, liver: 1.4, lungs: 1.4, kidney: 1.0 };
+    const orbitTo = (home) => {
+      if (!home) return;
+      const t = home.tgt, e = home.eye;
+      const z = SF_ZOOM[currentOrgan] || 1;
+      // vector target→eye (scaled by zoom), orbited around world-Y (keeps elevation)
+      const vx = (e[0]-t[0])*z, vy = (e[1]-t[1])*z, vz = (e[2]-t[2])*z;
+      const ang = (((qIndex % 5) - 2) * 0.32);   // bounded ~±37° so it stays front-framed
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const eye = [ t[0] + vx*c - vz*s, t[1] + vy, t[2] + vx*s + vz*c ];
+      sfApi.setCameraLookAt(eye, [t[0], t[1], t[2]], 1.0, function() {});
+    };
+    if (sfHomeCam) {
+      orbitTo(sfHomeCam);
+    } else {
+      // Lazily capture the model's default framing on the first question, then orbit.
+      sfApi.getCameraLookAt(function(err, cam) {
+        if (!err && cam) {
+          sfHomeCam = { eye: cam.position.slice(), tgt: cam.target.slice() };
+          orbitTo(sfHomeCam);
+        }
+      });
+    }
+    // Try material-based highlight if we have a node mapping
+    if (sfNodeMap[key]) {
+      sfApi.getMaterialList(function(err, mats) {
+        if (err || !mats.length) return;
+        // Store previous highlight to restore later
+        if (sfApi._hlMat) {
+          sfApi.setMaterial(sfApi._hlMat, function() {});
+          sfApi._hlMat = null;
+        }
+        // Clone first material with an emissive tint for the highlighted node
+        const hlMat = JSON.parse(JSON.stringify(mats[0]));
+        hlMat.name = '__hl__';
+        if (hlMat.channels) {
+          hlMat.channels.AlbedoPBR = { enable: true, color: [0.9, 0.15, 0.15] };
+          if (hlMat.channels.EmitColor) {
+            hlMat.channels.EmitColor.color = [1.0, 0.2, 0.2];
+            hlMat.channels.EmitColor.factor = 0.8;
+            hlMat.channels.EmitColor.enable = true;
+          }
+        }
+        sfApi._hlMat = hlMat;
+      });
+    }
+    return;
+  }
+
+  // Reset previous highlight
+  if (highlightedMesh) {
+    organGroup.children.forEach(c => {
+      if (!c.material || c.userData.partKey !== highlightedMesh.userData.partKey) return;
+      if (c.userData.isMarker) {
+        c.material.opacity = 0;
+        c.material.emissiveIntensity = 0;
+      } else {
+        c.material.emissiveIntensity = 0.05;
+        const bc = c.userData.baseColor;
+        if (bc !== undefined) { c.material.color.setHex(bc); c.material.emissive.setHex(bc); }
+      }
+    });
+    const oldGlow = organGroup.getObjectByName('glowSphere');
+    if (oldGlow) organGroup.remove(oldGlow);
+    activeGlowSphere = null;
+  }
+
+  const mesh = partMeshes[key];
+  if (!mesh) return;
+  highlightedMesh = mesh;
+
+  organGroup.children.forEach(c => {
+    if (!c.material || c.userData.partKey !== key) return;
+    c.material.emissive = new THREE.Color(color);
+    c.material.emissiveIntensity = 0.55;
+    if (c.userData.isMarker) { c.material.color.set(color); c.material.opacity = 0.28; }
+    highlightMat = c.material;
+  });
+
+  // Glow sphere parented to organGroup so it rotates with the heart
+  const glowSize = mesh.userData.isMarker ? 0.30 : 0.24;
+  const glowGeo = new THREE.SphereGeometry(glowSize, 18, 14);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(color), transparent: true, opacity: 0.20
+  });
+  activeGlowSphere = new THREE.Mesh(glowGeo, glowMat);
+  activeGlowSphere.position.copy(mesh.position);
+  activeGlowSphere.name = 'glowSphere';
+  organGroup.add(activeGlowSphere);
+
+  // Auto-rotate camera toward the highlighted part
+  targetRotY = -mesh.position.x * 0.55;
+  targetRotX = -mesh.position.y * 0.28 + 0.3;
+}
+
+// ═══════════════════════════════════════
+// INTERACTION
+// ═══════════════════════════════════════
+function setupInteraction(canvas, wrap) {
+  // Mouse
+  canvas.addEventListener('mousedown', e => { isDragging=true; prevMouse={x:e.clientX,y:e.clientY}; });
+  window.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    const dx = e.clientX - prevMouse.x, dy = e.clientY - prevMouse.y;
+    targetRotY += dx * 0.012;
+    targetRotX += dy * 0.010;
+    targetRotX = Math.max(-1.0, Math.min(1.0, targetRotX));
+    prevMouse = {x:e.clientX, y:e.clientY};
+  });
+  window.addEventListener('mouseup', () => isDragging = false);
+  canvas.addEventListener('wheel', e => {
+    camera.position.z = Math.max(2.5, Math.min(7, camera.position.z + e.deltaY * 0.006));
+    e.preventDefault();
+  }, {passive:false});
+
+  // Touch
+  let lastTouch = null;
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) {
+      isDragging = true;
+      lastTouch = {x:e.touches[0].clientX, y:e.touches[0].clientY};
+      document.getElementById('dragHint').style.opacity = '0';
+    } else if (e.touches.length === 2) {
+      isDragging = false;
+      pinchStartDist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY);
+      pinchStartFov = camera.position.z;
+    }
+    e.preventDefault();
+  }, {passive:false});
+
+  canvas.addEventListener('touchmove', e => {
+    if (e.touches.length === 1 && isDragging && lastTouch) {
+      const dx = e.touches[0].clientX - lastTouch.x;
+      const dy = e.touches[0].clientY - lastTouch.y;
+      targetRotY += dx * 0.014;
+      targetRotX += dy * 0.012;
+      targetRotX = Math.max(-1.0, Math.min(1.0, targetRotX));
+      lastTouch = {x:e.touches[0].clientX, y:e.touches[0].clientY};
+    } else if (e.touches.length === 2) {
+      const dist = Math.hypot(
+        e.touches[0].clientX - e.touches[1].clientX,
+        e.touches[0].clientY - e.touches[1].clientY);
+      camera.position.z = Math.max(2.5, Math.min(7, pinchStartFov - (dist - pinchStartDist) * 0.012));
+    }
+    e.preventDefault();
+  }, {passive:false});
+
+  canvas.addEventListener('touchend', () => { isDragging=false; lastTouch=null; });
+
+  // Resize
+  const ro = new ResizeObserver(() => {
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    if (w > 0 && h > 0) {
+      renderer.setSize(w, h);
+      camera.aspect = w/h; camera.updateProjectionMatrix();
+    }
+  });
+  ro.observe(wrap);
+}
+
+// ═══════════════════════════════════════
+// GAME LOGIC
+// ═══════════════════════════════════════
+function selectDiff(d) {
+  difficulty = d;
+  document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('sel'));
+  document.querySelector(`[data-diff="${d}"]`).classList.add('sel');
+}
+
+function selectOrgan(o) {
+  currentOrgan = o;
+  document.querySelectorAll('.organ-btn').forEach(b => b.classList.remove('sel'));
+  const btn = document.querySelector(`[data-organ="${o}"]`);
+  if (btn) btn.classList.add('sel');
+  // Start loading/rendering the model NOW, behind the (opaque) home overlay,
+  // so there's no visible loading screen when the game opens.
+  preloadOrgan();
+}
+
+// Tear down whatever organ is showing and build the current one fresh.
+function rebuildCurrentOrgan() {
+  if (organGroup && scene) { scene.remove(organGroup); organGroup = null; }
+  partMeshes = {};
+  heartBodyMesh = null;
+  highlightedMesh = null; highlightMat = null; activeGlowSphere = null;
+  // Reset Sketchfab session
+  sfApi = null; sfNodeMap = {}; sfHomeCam = null; sfStructRoots = {};
+  const sfWrap = document.getElementById('sfWrap');
+  const threeCanvas = document.getElementById('threeCanvas');
+  if (sfWrap) sfWrap.style.display = 'none';
+  if (threeCanvas) threeCanvas.style.visibility = 'visible';
+  const iframe = document.getElementById('sfIframe');
+  if (iframe && iframe.src !== 'about:blank') iframe.src = 'about:blank';
+
+  buildOrgan(currentOrgan);
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+  animateThree();
+}
+
+// Preload the selected organ's model behind the menu so it's ready instantly.
+// The game screen is the persistent base layer (z-index 1); the home overlay
+// (z-index 3, opaque) sits on top, so the iframe renders but stays hidden.
+function preloadOrgan() {
+  document.getElementById('gameScreen').classList.remove('hidden'); // make it renderable
+  if (!renderer) {
+    setTimeout(() => { if (!renderer) initThree(); }, 30); // initThree builds currentOrgan
+  } else if (builtOrgan !== currentOrgan) {
+    rebuildCurrentOrgan();
+  }
+}
+
+function startGame() {
+  // Reset
+  score = 0; qIndex = 0; stats = {correct:0, wrong:0, bonus:0};
+  qList = shuffle([...questionBank[currentOrgan][difficulty]]).slice(0, totalQ);
+  rotX = 0.3; rotY = 0.4; targetRotX = 0.3; targetRotY = 0.4;
+
+  document.getElementById('gameScreen').classList.remove('hidden');
+
+  // Reveal the (already-preloaded) model by hiding the home overlay.
+  const reveal = () => {
+    resetOrgan();
+    loadQuestion();
+    document.getElementById('homeScreen').classList.add('hidden');
+  };
+
+  if (!renderer) {
+    // Not preloaded yet (e.g. Start pressed instantly) — init then reveal.
+    setTimeout(() => { initThree(); reveal(); }, 100);
+  } else if (builtOrgan !== currentOrgan) {
+    rebuildCurrentOrgan();
+    reveal();
+  } else {
+    reveal();
+  }
+}
+
+function resetOrgan() {
+  if (!organGroup) return;
+  organGroup.children.forEach(c => {
+    if (!c.material || !c.userData.partKey) return;
+    if (c.userData.isMarker) {
+      c.material.opacity = 0;
+      c.material.emissiveIntensity = 0;
+    } else if (c.userData.baseColor !== undefined) {
+      if (c.material.color) c.material.color.setHex(c.userData.baseColor);
+      // Sketchfab marker meshes use MeshBasicMaterial (no emissive) — guard it
+      if (c.material.emissive) {
+        c.material.emissive.setHex(c.userData.baseColor);
+        c.material.emissiveIntensity = 0.05;
+      }
+    }
+  });
+  const oldGlow = organGroup.getObjectByName('glowSphere');
+  if (oldGlow) organGroup.remove(oldGlow);
+  activeGlowSphere = null;
+  highlightedMesh = null;
+  highlightMat = null;
+}
+
+function loadQuestion() {
+  if (qIndex >= qList.length) { endGame(); return; }
+  const q = qList[qIndex];
+  hintUsed = false; answered = false;
+
+  // Update HUD
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudQ').textContent = `Q ${qIndex+1} / ${totalQ}`;
+  const diffBadge = document.getElementById('hudDiff');
+  diffBadge.className = `hud-diff-badge ${difficulty}`;
+  diffBadge.textContent = difficulty.toUpperCase();
+
+  // Update 3D
+  highlightPart(q.part, q.color);
+
+  // Question text
+  document.getElementById('questionText').textContent = q.q;
+  document.getElementById('questionSub').textContent = '';
+
+  // Options
+  const correct = partDisplayNames[q.part];
+  const wrong = shuffle(
+    (distractors[currentOrgan] && distractors[currentOrgan][difficulty]
+      ? distractors[currentOrgan][difficulty]
+      : distractors.heart[difficulty])
+      .filter(d => d !== correct && d !== partDisplayNames[q.part])
+  ).slice(0, 3);
+  const opts = shuffle([correct, ...wrong]);
+
+  const grid = document.getElementById('optsGrid');
+  grid.innerHTML = '';
+  opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-btn';
+    btn.innerHTML = `<span class="opt-letter">${'ABCD'[i]}</span>${opt}`;
+    btn.onclick = () => selectAnswer(opt, correct, btn, grid);
+    grid.appendChild(btn);
+  });
+
+  // Hint
+  document.getElementById('hintText').textContent = '';
+  document.getElementById('hintBtn').disabled = false;
+
+  // Timer
+  startTimer();
+  startTime = Date.now();
+}
+
+function selectAnswer(chosen, correct, btn, grid) {
+  if (answered) return;
+  answered = true;
+  clearInterval(timerInterval);
+  const elapsed = (Date.now() - startTime) / 1000;
+
+  const allBtns = grid.querySelectorAll('.opt-btn');
+  allBtns.forEach(b => b.disabled = true);
+
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    let pts = 10;
+    let bonus = 0;
+    if (elapsed < 5) bonus = 5;
+    else if (elapsed < 8) bonus = 3;
+    score += pts + bonus;
+    stats.correct++;
+    stats.bonus += bonus;
+    document.getElementById('hudScore').textContent = score;
+    flashFeedback('correct');
+    if (pts + bonus > 0) showBonusPopup(`+${pts + bonus}`);
+    document.getElementById('questionSub').textContent = bonus > 0 ? `⚡ Speed bonus +${bonus}!` : '✅ Correct!';
+  } else {
+    btn.classList.add('wrong');
+    // Show correct
+    allBtns.forEach(b => {
+      if (b.textContent.trim().slice(1) === correct || b.innerHTML.includes(correct)) b.classList.add('correct');
+    });
+    stats.wrong++;
+    flashFeedback('wrong');
+    document.getElementById('questionSub').textContent = `❌ Correct: ${correct}`;
+  }
+
+  setTimeout(() => { qIndex++; loadQuestion(); }, 1800);
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  timeLeft = difficulty === 'easy' ? 15 : difficulty === 'medium' ? 12 : 10;
+  maxTime = timeLeft;
+  updateTimer();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimer();
+    if (timeLeft <= 0) {
+      clearInterval(timerInterval);
+      if (!answered) { answered = true; timeUp(); }
+    }
+  }, 1000);
+}
+
+function updateTimer() {
+  const num = document.getElementById('timerNum');
+  const arc = document.getElementById('timerArc');
+  num.textContent = timeLeft;
+  const circ = 138.2;
+  const offset = circ * (1 - timeLeft / maxTime);
+  arc.style.strokeDashoffset = offset;
+  const pct = timeLeft / maxTime;
+  const col = pct > 0.5 ? '#00d4ff' : pct > 0.25 ? '#ffd166' : '#ff3b5c';
+  arc.style.stroke = col;
+  num.style.color = col;
+}
+
+function timeUp() {
+  stats.wrong++;
+  flashFeedback('wrong');
+  document.getElementById('questionSub').textContent = `⏰ Time up! Study this part.`;
+  const grid = document.getElementById('optsGrid');
+  grid.querySelectorAll('.opt-btn').forEach(b => { b.disabled=true; });
+  setTimeout(() => { qIndex++; loadQuestion(); }, 1500);
+}
+
+function showHint() {
+  if (hintUsed || answered) return;
+  hintUsed = true;
+  document.getElementById('hintBtn').disabled = true;
+  document.getElementById('hintText').textContent = qList[qIndex].hint;
+  // Visual hint: if the 3D model has this structure as a separable part, isolate it.
+  if (sfApi && sfIsolatePart(qList[qIndex].part) && sfHomeCam) {
+    const t = sfHomeCam.tgt, e = sfHomeCam.eye, z = (currentOrgan === 'kidney') ? 1.0 : 1.4;
+    sfApi.setCameraLookAt(
+      [t[0]+(e[0]-t[0])*z, t[1]+(e[1]-t[1])*z, t[2]+(e[2]-t[2])*z],
+      [t[0], t[1], t[2]], 1.0, function() {}
+    );
+  }
+}
+
+function flashFeedback(type) {
+  const el = document.getElementById('feedbackOverlay');
+  el.className = 'feedback-overlay ' + type + '-flash';
+  setTimeout(() => el.className = 'feedback-overlay', 700);
+}
+
+function showBonusPopup(text) {
+  const gs = document.getElementById('gameScreen');
+  const pop = document.createElement('div');
+  pop.className = 'bonus-popup';
+  pop.textContent = text;
+  gs.appendChild(pop);
+  setTimeout(() => pop.remove(), 900);
+}
+
+function endGame() {
+  clearInterval(timerInterval);
+  // Keep the 3D base rendering underneath; just overlay the results on top.
+  document.getElementById('resultsScreen').classList.remove('hidden');
+
+  const pct = stats.correct / totalQ;
+  const emoji = pct >= 0.8 ? '🏆' : pct >= 0.6 ? '🥈' : pct >= 0.4 ? '🥉' : '📚';
+  const title = pct >= 0.8 ? 'Brilliant!' : pct >= 0.6 ? 'Well Done!' : pct >= 0.4 ? 'Keep Studying!' : 'Keep Practicing!';
+
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultScore').textContent = score;
+  document.getElementById('resCorrect').textContent = stats.correct;
+  document.getElementById('resBonus').textContent = stats.bonus;
+  document.getElementById('resWrong').textContent = stats.wrong;
+}
+
+function playAgain() {
+  // Reveal the still-warm game base by hiding the results overlay.
+  document.getElementById('resultsScreen').classList.add('hidden');
+  document.getElementById('gameScreen').classList.remove('hidden');
+  score = 0; qIndex = 0; stats = {correct:0, wrong:0, bonus:0};
+  rotX = 0.3; rotY = 0.4; targetRotX = 0.3; targetRotY = 0.4;
+  qList = shuffle([...questionBank[currentOrgan][difficulty]]).slice(0, totalQ);
+  resetOrgan();
+  loadQuestion();
+}
+
+function goHome() {
+  // Bring the home overlay back on top. Keep the 3D model warm underneath
+  // (no teardown) so re-entering the game is instant with no loading screen.
+  document.getElementById('resultsScreen').classList.add('hidden');
+  document.getElementById('homeScreen').classList.remove('hidden');
+  clearInterval(timerInterval);
+  highlightedMesh = null;
+  highlightMat = null;
+  // Restore default callout text
+  const callout = document.getElementById('targetCallout');
+  if (callout) callout.innerHTML = '🔴 Identify the highlighted part';
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// Preload the default organ (heart) behind the menu on page load, so the
+// very first game opens with the model already rendered — no loading screen.
+window.addEventListener('load', () => { preloadOrgan(); });
+</script>
+</body>
+</html>
